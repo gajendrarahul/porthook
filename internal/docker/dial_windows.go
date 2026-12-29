@@ -114,10 +114,10 @@ func (p *pipe) do(b []byte, start func(windows.Handle, []byte, *uint32, *windows
 	}
 	p.active.Add(1)
 	defer p.active.Done()
-	err = start(p.handle, b, nil, o)
+	var n uint32 // must not be nil: the race detector reads it
+	err = start(p.handle, b, &n, o)
 	p.mu.Unlock()
 
-	var n uint32
 	if err == nil || errors.Is(err, windows.ERROR_IO_PENDING) {
 		err = windows.GetOverlappedResult(p.handle, o, &n, true)
 	}

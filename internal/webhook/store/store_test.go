@@ -20,7 +20,11 @@ import (
 
 func create(t *testing.T, r Retention) (*Store, string) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "with space?&#%", "webhooks.db")
+	dir := "with space&#%"
+	if runtime.GOOS != "windows" { // which forbids it in names
+		dir += "?"
+	}
+	path := filepath.Join(t.TempDir(), dir, "webhooks.db")
 	s, err := Create(t.Context(), path, r)
 	if err != nil {
 		t.Fatal(err)

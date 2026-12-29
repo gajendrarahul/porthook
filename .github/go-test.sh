@@ -2,7 +2,7 @@
 # Runs the tests and, if any fail, shows the failures on the pull request.
 set -uo pipefail
 log=$(mktemp)
-go test "$@" ./... 2>&1 | tee "$log"
+go test -timeout 3m "$@" ./... 2>&1 | tee "$log"
 status=${PIPESTATUS[0]}
 if [ "$status" -ne 0 ]; then
   details=$(grep -E -e '--- FAIL' -e '_test\.go:' -e '^(FAIL|panic|WARNING: DATA RACE)' -e 'build failed' "$log" |
