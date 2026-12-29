@@ -1,6 +1,6 @@
 # Roadmap
 
-Status: draft for approval. Each milestone starts only after the previous one is accepted.
+Each milestone starts only after the previous one is accepted.
 
 ## Milestone 1: Foundation
 
@@ -71,7 +71,7 @@ Accepted when:
 
 ## Milestone 5: Webhook replayer
 
-Status: in review.
+Status: complete.
 
 Build order: destination policy, replay engine, history, headers, signatures, export, webhook TUI.
 
@@ -85,6 +85,8 @@ Accepted when:
 - Secrets are absent from default output and exports.
 
 ## Milestone 6: Release preparation
+
+Status: in review.
 
 Build order: macOS and Windows spikes, implementations, platform CI, security review, GoReleaser, install docs.
 

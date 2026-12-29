@@ -1,6 +1,6 @@
 # Technical Design
 
-Status: draft for approval. Go snippets show intended contracts, not existing code.
+Status: implemented. Go snippets show the main contracts; the code is authoritative.
 
 ## 1. CLI contract
 
@@ -194,14 +194,19 @@ The tables `requests` and `replays` are defined in `internal/webhook/store/migra
 
 | | Linux | macOS | Windows |
 |---|---|---|---|
-| Sockets and owners | `/proc` | `lsof -F` output, no cgo | IP Helper API through `x/sys/windows` |
+| Sockets | `/proc/net` | Kernel tables through `sysctl` | IP Helper API |
+| Owners | `/proc/<pid>/fd` | `lsof -F` output | IP Helper API |
 | Identity | pidfd and start time | PID and start time, small race | Process handle and creation time |
-| Graceful stop | SIGTERM | SIGTERM | No general equivalent; report unsupported and offer explicit force |
-| Other users' processes | Needs root | Needs root | May need an elevated terminal |
+| Graceful stop | SIGTERM | SIGTERM | No general equivalent; refused before asking, and needs explicit force |
+| Other users' processes | Needs root | Needs root | Name and PID always; user, command and stopping may need an elevated terminal |
 | Docker | Unix socket | Unix socket | Named pipe |
 | Private data files | 0700 / 0600 modes | 0700 / 0600 modes | User profile ACLs |
 
-macOS and Windows approaches need validation spikes before Milestone 6. Until implemented, they compile and return a clear "not supported on this platform yet" error. Under WSL2, Porthook sees Linux sockets, not Windows processes.
+Nothing uses cgo. On macOS, `lsof` alone would silently leave out the sockets of other users, so the complete list comes from the kernel and `lsof` only adds owners. The kernel format is taken from Apple's published source, and CI checks it against real sockets on Intel and Apple silicon.
+
+Windows cannot tell connected UDP sockets apart, so it lists them too, and it names one owner for each socket. Processes marked critical are never ended, because that would crash Windows. Users have no numeric ID, so `uid` is `null`.
+
+Other systems compile, but `ports` commands return `unsupported_platform`. Under WSL2, Porthook sees Linux sockets, not Windows processes.
 
 ## 9. Testing strategy
 

@@ -7,7 +7,7 @@
 - Docker is optional. No default test needs it.
 - No C compiler for normal builds (`CGO_ENABLED=0`). The race detector needs one.
 
-`golangci-lint`, `goreleaser` and `gh` are not needed for Milestone 1.
+CI runs the tests on Linux, macOS and Windows. If you can only run one of them, compile for the others with `make cross`, and check them with `GOOS=windows go vet ./...`.
 
 ## Commands
 
@@ -22,6 +22,15 @@ make vuln       # known-vulnerability check; needs network access
 ```
 
 If `make vuln` reports a standard library issue, your Go patch release is probably out of date. Update Go, or run `GOTOOLCHAIN=go1.27.5 make vuln` (or a newer patch).
+
+## Releasing
+
+1. Update `main`, and check that CI passed.
+2. Create and push a tag: `git tag -s v1.2.3 -m v1.2.3 && git push origin v1.2.3`.
+3. The Release workflow tests the tag, builds the archives, tries them on clean Linux, macOS and Windows machines, signs them, and creates a **draft** release.
+4. Check the draft and publish it. Never move or reuse a published tag.
+
+The same packaging runs on pull requests, without signing or publishing. `.github/smoke.sh <program>` can also be run locally.
 
 ## Conventions
 

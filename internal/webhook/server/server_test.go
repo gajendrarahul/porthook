@@ -306,3 +306,31 @@ func TestServeFinishesRequestsInProgress(t *testing.T) {
 		t.Error("request lost")
 	}
 }
+
+// Any web page can send requests to a local listener, but must learn nothing.
+func TestWebPageLearnsNothing(t *testing.T) {
+	m := &memory{}
+	url := serve(t, options(m)).URL
+	for _, method := range []string{"POST", "GET", "OPTIONS"} {
+		req, err := http.NewRequest(method, url+"/", strings.NewReader("stored earlier"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Origin", "https://evil.example")
+		req.Header.Set("Access-Control-Request-Method", "POST")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if len(body) != 0 {
+			t.Errorf("%s: body %q", method, body)
+		}
+		for name := range resp.Header {
+			if strings.HasPrefix(name, "Access-Control-") {
+				t.Errorf("%s: sent %s", method, name)
+			}
+		}
+	}
+}

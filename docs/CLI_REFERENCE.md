@@ -1,6 +1,6 @@
 # CLI Reference
 
-This page covers only commands that exist today. Planned commands are in [TDD.md](TDD.md#1-cli-contract).
+Commands, flags, JSON formats and exit codes on this page are stable within a major version.
 
 ## Global flags
 
@@ -29,7 +29,7 @@ Shows effective settings and where each came from: `flag`, `environment`, `file`
 
 ### `porthook ports` and `porthook ports scan`
 
-The two are the same. They list TCP sockets that are listening and UDP sockets that are bound but not connected. Linux only for now; elsewhere they fail with `unsupported_platform`.
+The two are the same. They list TCP sockets that are listening and UDP sockets that are bound but not connected. They work on Linux, macOS and Windows; elsewhere they fail with `unsupported_platform`. `uid` is `null` on Windows, which also lists connected UDP sockets.
 
 | Flag | Meaning |
 |---|---|
@@ -228,6 +228,6 @@ With `--log-level debug`, stderr also contains log lines, so do not parse it as 
 | 2 | Invalid usage or configuration | `invalid_usage` |
 | 3 | Nothing is on that port, the chosen process or container is not, or no request has that ID | `not_found` |
 | 4 | Not permitted, or the owner is hidden | `permission_denied`, `owner_unknown` |
-| 5 | Not confirmed, or refused for safety | `cancelled`, `confirmation_required`, `ambiguous_target`, `protected`, `target_changed`, `ambiguous_id`, `remote_not_allowed`, `unsafe_output`, `destination_not_approved`, `destination_blocked` |
+| 5 | Not confirmed, or refused for safety | `cancelled`, `confirmation_required`, `ambiguous_target`, `protected`, `target_changed`, `ambiguous_id`, `remote_not_allowed`, `unsafe_output`, `force_required`, `destination_not_approved`, `destination_blocked` |
 | 6 | The process did not exit in time and is still running, or a replay was not answered in time | `still_running`, `timed_out` |
 | 7 | A replay was answered with a status other than 2xx. The result is still printed | `not_accepted` |
