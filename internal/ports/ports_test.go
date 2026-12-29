@@ -28,7 +28,7 @@ func pids(ps []Process) []int {
 func TestScanMergesReusedPortsAndPutsMasterFirst(t *testing.T) {
 	lo := netip.MustParseAddr("127.0.0.1")
 	worker := func(pid int) Process { return Process{PID: pid, ParentPID: 50} }
-	got, err := Scan(t.Context(), fakeInspector{listeners: []Listener{
+	got, err := listeners(t.Context(), fakeInspector{listeners: []Listener{
 		{Protocol: TCP, Address: lo, Port: 80, Reason: ReasonPermission},
 		{Protocol: TCP, Address: lo, Port: 80, Processes: []Process{worker(10), {PID: 50, ParentPID: 1}}},
 		{Protocol: TCP, Address: lo, Port: 80, Processes: []Process{worker(60), worker(10)}},
@@ -56,7 +56,7 @@ func TestScanKeepsDistinctEndpointsInOrder(t *testing.T) {
 		{Protocol: TCP, Address: lo, Port: 80, UID: 1},
 		{Protocol: TCP, Address: any4, Port: 80},
 	}}
-	got, err := Scan(t.Context(), in, Filter{})
+	got, err := listeners(t.Context(), in, Filter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestScanKeepsDistinctEndpointsInOrder(t *testing.T) {
 }
 
 func TestScanReturnsInspectorError(t *testing.T) {
-	if _, err := Scan(t.Context(), fakeInspector{err: ErrUnsupported}, Filter{}); !errors.Is(err, ErrUnsupported) {
+	if _, err := listeners(t.Context(), fakeInspector{err: ErrUnsupported}, Filter{}); !errors.Is(err, ErrUnsupported) {
 		t.Errorf("got %v", err)
 	}
 }

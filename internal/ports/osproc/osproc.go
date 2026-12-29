@@ -4,6 +4,6 @@ package osproc
 
 import "github.com/gajendrarahul/porthook/internal/ports"
 
-// New returns the inspector for this platform. On platforms without an
-// implementation, it returns ports.ErrUnsupported when used.
-func New() ports.Inspector { return newInspector() }
+// New returns access to this platform. On platforms without an implementation,
+// every operation returns ports.ErrUnsupported.
+func New() ports.System { return newSystem() }

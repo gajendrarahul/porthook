@@ -77,6 +77,8 @@ func (a *app) runConfigShow(cmd *cobra.Command, _ []string) error {
 		Settings: []setting{
 			{"log.level", strings.ToLower(cfg.LogLevel.Level.String()), cfg.LogLevel.Source},
 			{"ports.common", cfg.CommonPorts.Ports, cfg.CommonPorts.Source},
+			{"ports.stop_timeout", cfg.StopTimeout.Value.String(), cfg.StopTimeout.Source},
+			{"ports.docker", cfg.Docker.Value, cfg.Docker.Source},
 		},
 	}
 	if a.json {

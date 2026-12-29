@@ -1,6 +1,6 @@
 # 0003: Docker client
 
-Status: proposed
+Status: accepted (implemented in Milestone 3)
 
 ## Context
 

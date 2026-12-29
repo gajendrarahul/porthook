@@ -28,6 +28,7 @@
         "uid": 102,
         "user": "mysql",
         "processes": [],
+        "container": null,
         "reason": "permission_denied"
       },
       {
@@ -45,7 +46,8 @@
             "executable": "/usr/bin/node",
             "uid": 1000,
             "user": "me",
-            "started_at": "2026-01-02T03:04:05Z"
+            "started_at": "2026-01-02T03:04:05Z",
+            "service": ""
           },
           {
             "pid": 51,
@@ -54,12 +56,15 @@
             "executable": "",
             "uid": 1000,
             "user": "me",
-            "started_at": ""
+            "started_at": "",
+            "service": ""
           }
         ],
+        "container": null,
         "reason": ""
       }
-    ]
+    ],
+    "published_without_listener": []
   },
   "warnings": [
     "Some owners are hidden because their processes belong to other users. Running with sudo may show them."

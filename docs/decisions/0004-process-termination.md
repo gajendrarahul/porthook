@@ -1,6 +1,6 @@
 # 0004: Process termination
 
-Status: proposed
+Status: accepted (implemented in Milestone 3)
 
 ## Context
 
@@ -8,7 +8,7 @@ A PID shown to the user may belong to another process by the time they confirm. 
 
 ## Decision
 
-Identify a process by PID and start time. Open an OS handle, verify identity and port ownership, then signal through that handle. Never escalate from graceful to force automatically. Refuse protected processes and ambiguous targets. Re-scan afterwards.
+Identify a process by PID and start time. Open an OS handle, verify identity and port ownership, then signal through that handle. Never escalate from graceful to force automatically. Refuse protected processes and ambiguous targets. For containers, use Docker's own stop, which kills after the timeout, and tell the user. Re-scan afterwards.
 
 ## Consequences
 

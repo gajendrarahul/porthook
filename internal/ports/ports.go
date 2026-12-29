@@ -45,6 +45,9 @@ type Process struct {
 	UID        uint32
 	User       string
 	StartedAt  time.Time
+	StartToken uint64 // opaque; differs between processes that reuse a PID
+	Service    string // the systemd service it belongs to, if any
+	UserUnit   bool   // Service belongs to a user's own service manager
 }
 
 // Listener is a listening TCP socket or a bound, unconnected UDP socket.
@@ -55,7 +58,30 @@ type Listener struct {
 	UID       uint32 // user that created the socket
 	User      string
 	Processes []Process
-	Reason    Reason // set only when Processes is empty
+	Container *Container // set when Docker forwards this socket to a container
+	Reason    Reason     // set only when the owner is unknown
+}
+
+// OwnerKind says what is known about the owner of a socket.
+type OwnerKind string
+
+// Kinds of owner.
+const (
+	OwnerProcess   OwnerKind = "process"
+	OwnerContainer OwnerKind = "container"
+	OwnerUnknown   OwnerKind = "unknown"
+)
+
+// Owner returns the kind of owner.
+func (l Listener) Owner() OwnerKind {
+	switch {
+	case l.Container != nil:
+		return OwnerContainer
+	case len(l.Processes) > 0:
+		return OwnerProcess
+	default:
+		return OwnerUnknown
+	}
 }
 
 // Filter selects sockets. A nil slice matches everything.
@@ -76,9 +102,9 @@ type Inspector interface {
 	Listeners(ctx context.Context, f Filter) ([]Listener, error)
 }
 
-// Scan returns matching listeners ordered by port. Sockets sharing an endpoint
-// and a user, as with SO_REUSEPORT, are combined.
-func Scan(ctx context.Context, in Inspector, f Filter) ([]Listener, error) {
+// listeners returns matching listeners ordered by port. Sockets sharing an
+// endpoint and a user, as with SO_REUSEPORT, are combined.
+func listeners(ctx context.Context, in Inspector, f Filter) ([]Listener, error) {
 	found, err := in.Listeners(ctx, f)
 	if err != nil {
 		return nil, err

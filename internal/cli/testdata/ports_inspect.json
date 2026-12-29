@@ -20,6 +20,7 @@
             "uid": 1000,
             "user": "me",
             "started_at": "2026-01-02T03:04:05Z",
+            "service": "",
             "command": [
               "node",
               "app.js",
@@ -33,12 +34,15 @@
             "executable": "",
             "uid": 1000,
             "user": "me",
-            "started_at": ""
+            "started_at": "",
+            "service": ""
           }
         ],
+        "container": null,
         "reason": ""
       }
-    ]
+    ],
+    "published_without_listener": []
   },
   "warnings": []
 }

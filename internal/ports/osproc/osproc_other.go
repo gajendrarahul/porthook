@@ -10,8 +10,12 @@ import (
 
 type unsupported struct{}
 
-func newInspector() ports.Inspector { return unsupported{} }
+func newSystem() ports.System { return unsupported{} }
 
 func (unsupported) Listeners(context.Context, ports.Filter) ([]ports.Listener, error) {
 	return nil, ports.ErrUnsupported
 }
+
+func (unsupported) Ancestors() ([]int, error)                      { return nil, ports.ErrUnsupported }
+func (unsupported) Signal(ports.Identity, ports.StopMode) error    { return ports.ErrUnsupported }
+func (unsupported) WaitExit(context.Context, ports.Identity) error { return ports.ErrUnsupported }

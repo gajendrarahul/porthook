@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "kind": "ports.stop",
+  "data": {
+    "port": 8000,
+    "process": {
+      "pid": 50,
+      "parent_pid": 1,
+      "name": "node",
+      "executable": "/usr/bin/node",
+      "uid": 1000,
+      "user": "me",
+      "started_at": "2026-01-02T03:04:05Z",
+      "service": "",
+      "command": [
+        "node",
+        "app.js",
+        "--api-key=***"
+      ]
+    },
+    "container": null,
+    "forced": true,
+    "port_free": true,
+    "remaining": [],
+    "published_without_listener": []
+  },
+  "warnings": []
+}

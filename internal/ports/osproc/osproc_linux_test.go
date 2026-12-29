@@ -8,8 +8,10 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strconv"
+	"syscall"
 	"testing"
 	"time"
 
@@ -24,6 +26,9 @@ func TestMain(m *testing.M) {
 	case "":
 		os.Exit(m.Run())
 	case "listen":
+		helperListen()
+	case "stubborn":
+		signal.Ignore(syscall.SIGTERM)
 		helperListen()
 	case "hold":
 		waitForParent()
@@ -85,8 +90,13 @@ func waitForParent() {
 
 func startHelper(t *testing.T) (pid int, p helperPorts) {
 	t.Helper()
+	return startHelperMode(t, "listen")
+}
+
+func startHelperMode(t *testing.T, mode string) (pid int, p helperPorts) {
+	t.Helper()
 	cmd := exec.Command(os.Args[0])
-	cmd.Env = append(os.Environ(), helperEnv+"=listen")
+	cmd.Env = append(os.Environ(), helperEnv+"="+mode)
 	cmd.Stderr = os.Stderr
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -111,14 +121,14 @@ func startHelper(t *testing.T) (pid int, p helperPorts) {
 
 func scanPort(t *testing.T, port uint16) ports.Listener {
 	t.Helper()
-	got, err := ports.Scan(t.Context(), New(), ports.Filter{Ports: []uint16{port}})
+	got, err := ports.Service{System: New()}.Scan(t.Context(), ports.Filter{Ports: []uint16{port}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 {
-		t.Fatalf("port %d: got %d listeners: %+v", port, len(got), got)
+	if len(got.Listeners) != 1 {
+		t.Fatalf("port %d: got %+v", port, got)
 	}
-	return got[0]
+	return got.Listeners[0]
 }
 
 func TestFindsRealListeners(t *testing.T) {
@@ -258,7 +268,7 @@ func TestCancelledScanStops(t *testing.T) {
 
 func BenchmarkScanAll(b *testing.B) {
 	for b.Loop() {
-		if _, err := ports.Scan(b.Context(), New(), ports.Filter{}); err != nil {
+		if _, err := (ports.Service{System: New()}).Scan(b.Context(), ports.Filter{}); err != nil {
 			b.Fatal(err)
 		}
 	}

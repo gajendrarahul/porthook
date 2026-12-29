@@ -5,13 +5,17 @@ DATE      ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS   := -s -w -X $(PKG)/internal/buildinfo.version=$(VERSION) -X $(PKG)/internal/buildinfo.commit=$(COMMIT) -X $(PKG)/internal/buildinfo.date=$(DATE)
 PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
 
-.PHONY: build test race fmt vet check vuln cross clean
+.PHONY: build test test-docker race fmt vet check vuln cross clean
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)' -o bin/ ./cmd/porthook
 
 test:
 	go test ./...
+
+# Uses the local Docker daemon. Creates and stops its own container.
+test-docker:
+	go test -tags dockertest -run TestRealContainer -count=1 -v ./internal/cli
 
 race:
 	CGO_ENABLED=1 go test -race ./...

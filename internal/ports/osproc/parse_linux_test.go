@@ -78,7 +78,7 @@ func TestParseStat(t *testing.T) {
 	tail := " S 42 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 98765 0 0"
 	for _, name := range []string{"node", "a) b (c", "tmux: server"} {
 		got, err := parseStat("7 (" + name + ")" + tail)
-		if err != nil || got != (stat{name, 42, 98765}) {
+		if err != nil || got != (stat{name, "S", 42, 98765}) {
 			t.Errorf("%q: got %+v, %v", name, got, err)
 		}
 	}
@@ -95,6 +95,26 @@ func TestParseUIDUsesEffectiveUser(t *testing.T) {
 	}
 	if _, ok := parseUID("Name:\tx\n"); ok {
 		t.Error("expected no user")
+	}
+}
+
+func TestParseService(t *testing.T) {
+	tests := []struct {
+		in, name string
+		user     bool
+	}{
+		{"0::/system.slice/mysql.service\n", "mysql.service", false},
+		{"0::/system.slice/system-postgresql.slice/postgresql@18-main.service\n", "postgresql@18-main.service", false},
+		{"0::/user.slice/user-1000.slice/user@1000.service/app.slice/web.service\n", "web.service", true},
+		{"0::/user.slice/user-1000.slice/user@1000.service/app.slice/term.scope\n", "", false},
+		{"0::/user.slice/user-1000.slice/session-2.scope\n", "", false},
+		{"0::/init.scope\n", "", false},
+		{"", "", false},
+	}
+	for _, tt := range tests {
+		if name, user := parseService(tt.in); name != tt.name || user != tt.user {
+			t.Errorf("parseService(%q) = %q, %v", tt.in, name, user)
+		}
 	}
 }
 

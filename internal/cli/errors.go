@@ -9,10 +9,18 @@ import (
 // Exit codes are part of the documented CLI contract. Codes for later
 // milestones are listed in docs/TDD.md and added when a command returns them.
 const (
-	exitOK      = 0
-	exitFailure = 1
-	exitUsage   = 2
-	exitMissing = 3
+	exitOK           = 0
+	exitFailure      = 1
+	exitUsage        = 2
+	exitMissing      = 3
+	exitPermission   = 4
+	exitRefused      = 5
+	exitStillRunning = 6
+)
+
+var (
+	errNotConfirmed      = errors.New("cancelled; nothing was stopped")
+	errNeedsConfirmation = errors.New("confirmation is required; check the target with \"ports inspect\", then add --yes")
 )
 
 // notFoundError means that the thing the user named does not exist.
@@ -37,6 +45,24 @@ func classify(err error) (exit int, code string) {
 		return exitUsage, "invalid_usage"
 	case errors.As(err, &missing):
 		return exitMissing, "not_found"
+	case errors.Is(err, ports.ErrNotFound):
+		return exitMissing, "not_found"
+	case errors.Is(err, ports.ErrPermission):
+		return exitPermission, "permission_denied"
+	case errors.Is(err, ports.ErrOwnerUnknown):
+		return exitPermission, "owner_unknown"
+	case errors.Is(err, ports.ErrAmbiguous):
+		return exitRefused, "ambiguous_target"
+	case errors.Is(err, ports.ErrProtected):
+		return exitRefused, "protected"
+	case errors.Is(err, ports.ErrTargetChanged):
+		return exitRefused, "target_changed"
+	case errors.Is(err, errNotConfirmed):
+		return exitRefused, "cancelled"
+	case errors.Is(err, errNeedsConfirmation):
+		return exitRefused, "confirmation_required"
+	case errors.Is(err, ports.ErrStillRunning):
+		return exitStillRunning, "still_running"
 	case errors.Is(err, ports.ErrUnsupported):
 		return exitFailure, "unsupported_platform"
 	default:

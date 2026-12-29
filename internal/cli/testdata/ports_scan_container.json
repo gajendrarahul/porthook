@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "kind": "ports.scan",
+  "data": {
+    "scope": {
+      "all": false,
+      "ports": [
+        3306
+      ],
+      "protocols": [
+        "tcp",
+        "udp"
+      ]
+    },
+    "listeners": [
+      {
+        "protocol": "tcp",
+        "address": "::",
+        "port": 3306,
+        "owner_kind": "container",
+        "uid": 0,
+        "user": "root",
+        "processes": [],
+        "container": {
+          "id": "0123456789abcdef",
+          "name": "app-db",
+          "image": "mysql:8",
+          "project": "app"
+        },
+        "reason": ""
+      }
+    ],
+    "published_without_listener": []
+  },
+  "warnings": []
+}
