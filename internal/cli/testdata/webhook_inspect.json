@@ -29,6 +29,13 @@
     "body": {
       "encoding": "base64",
       "data": "eyJpZCI6ImV2dF8xIiwibiI6MS4wLCJub3RlIjoi4oCuIn0="
+    },
+    "signature": {
+      "scheme": "stripe",
+      "status": "invalid",
+      "expired": false,
+      "profile": null,
+      "signed_at": null
     }
   },
   "warnings": []

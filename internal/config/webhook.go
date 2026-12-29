@@ -51,22 +51,22 @@ type webhookFile struct {
 func resolveWebhook(f webhookFile) (Webhook, error) {
 	var errs []error
 	w := Webhook{
-		Host:           pick(&errs, "host", f.Host, "127.0.0.1", nonEmpty),
-		Port:           pick(&errs, "port", f.Port, 4780, inRange(1, 65535)),
-		ResponseStatus: pick(&errs, "response_status", f.ResponseStatus, 200, CheckStatus),
-		MaxBodySize:    pick(&errs, "max_body_size", f.MaxBodySize, 5<<20, ParseSize),
-		MaxConcurrent:  pick(&errs, "max_concurrent", f.MaxConcurrent, 32, inRange(1, 1024)),
-		DropHeaders:    pick(&errs, "drop_headers", f.DropHeaders, []string{"Cookie", "Proxy-Authorization"}, headerNames),
-		RedactHeaders:  pick(&errs, "redact_headers", f.RedactHeaders, []string{}, headerNames),
-		MaxAge:         pick(&errs, "retention.max_age", f.Retention.MaxAge, 7*24*time.Hour, limit(ParseAge)),
-		MaxRequests: pick(&errs, "retention.max_requests", f.Retention.MaxRequests, 1000, limit(func(s string) (int, error) {
+		Host:           pick(&errs, "webhook.host", f.Host, "127.0.0.1", nonEmpty),
+		Port:           pick(&errs, "webhook.port", f.Port, 4780, inRange(1, 65535)),
+		ResponseStatus: pick(&errs, "webhook.response_status", f.ResponseStatus, 200, CheckStatus),
+		MaxBodySize:    pick(&errs, "webhook.max_body_size", f.MaxBodySize, 5<<20, ParseSize),
+		MaxConcurrent:  pick(&errs, "webhook.max_concurrent", f.MaxConcurrent, 32, inRange(1, 1024)),
+		DropHeaders:    pick(&errs, "webhook.drop_headers", f.DropHeaders, []string{"Cookie", "Proxy-Authorization"}, headerNames),
+		RedactHeaders:  pick(&errs, "webhook.redact_headers", f.RedactHeaders, []string{}, headerNames),
+		MaxAge:         pick(&errs, "webhook.retention.max_age", f.Retention.MaxAge, 7*24*time.Hour, limit(ParseAge)),
+		MaxRequests: pick(&errs, "webhook.retention.max_requests", f.Retention.MaxRequests, 1000, limit(func(s string) (int, error) {
 			n, err := strconv.Atoi(s)
 			if err != nil || n < 0 {
 				return 0, fmt.Errorf("%q is not a whole number", s)
 			}
 			return n, nil
 		})),
-		MaxTotalSize: pick(&errs, "retention.max_total_size", f.Retention.MaxTotalSize, 256<<20, limit(ParseSize)),
+		MaxTotalSize: pick(&errs, "webhook.retention.max_total_size", f.Retention.MaxTotalSize, 256<<20, limit(ParseSize)),
 	}
 	if len(errs) == 0 && w.MaxTotalSize.Value != 0 && w.MaxTotalSize.Value < w.MaxBodySize.Value {
 		errs = append(errs, errors.New("webhook.retention.max_total_size in config file: must be at least webhook.max_body_size"))
@@ -81,7 +81,7 @@ func pick[In, Out any](errs *[]error, key string, value *In, fallback Out, conve
 	}
 	v, err := convert(*value)
 	if err != nil {
-		*errs = append(*errs, fmt.Errorf("webhook.%s in config file: %w", key, err))
+		*errs = append(*errs, fmt.Errorf("%s in config file: %w", key, err))
 	}
 	return Setting[Out]{v, SourceFile}
 }
@@ -130,11 +130,19 @@ func limit[T comparable](parse func(string) (T, error)) func(string) (T, error) 
 
 var headerToken = regexp.MustCompile("^[A-Za-z0-9!#$%&'*+.^_`|~-]+$")
 
+// CheckHeaderName accepts names that HTTP allows.
+func CheckHeaderName(s string) error {
+	if !headerToken.MatchString(s) {
+		return fmt.Errorf("%q is not a header name", s)
+	}
+	return nil
+}
+
 func headerNames(names []string) ([]string, error) {
 	out := make([]string, 0, len(names))
 	for _, n := range names {
-		if !headerToken.MatchString(n) {
-			return nil, fmt.Errorf("%q is not a header name", n)
+		if err := CheckHeaderName(n); err != nil {
+			return nil, err
 		}
 		out = append(out, http.CanonicalHeaderKey(n))
 	}

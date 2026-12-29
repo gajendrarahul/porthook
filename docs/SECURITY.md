@@ -55,6 +55,8 @@ Classification uses the resolved address, after unwrapping IPv4-mapped IPv6. Eve
 - Only `http` and `https`. URLs containing credentials are rejected.
 - Nothing in a captured request, including its `Host`, can choose the destination.
 - TLS certificates are always verified.
+- The address is looked up once. The connection goes to the address that was checked, even if DNS changes.
+- Captured signature headers are sent, because they are only proof for one body. Other credential headers stay on this machine unless `--send-credentials` is used. A secret in the URL is sent, with a warning.
 
 ## Sensitive data
 

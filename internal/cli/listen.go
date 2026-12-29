@@ -14,6 +14,7 @@ import (
 
 	"github.com/gajendrarahul/porthook/internal/config"
 	"github.com/gajendrarahul/porthook/internal/output"
+	"github.com/gajendrarahul/porthook/internal/view"
 	"github.com/gajendrarahul/porthook/internal/webhook"
 	"github.com/gajendrarahul/porthook/internal/webhook/server"
 	"github.com/gajendrarahul/porthook/internal/webhook/store"
@@ -174,5 +175,5 @@ func (r *reporter) report(s webhook.Summary) {
 		return
 	}
 	_, r.err = fmt.Fprintf(r.app.env.Stdout, "%s  %s  %s %s  %s\n", s.ReceivedAt.Local().Format("15:04:05"), s.ID,
-		output.Clean(s.Method), shorten(output.Clean(target), 80), config.FormatSize(s.Size))
+		output.Clean(s.Method), view.Shorten(output.Clean(target), 80), config.FormatSize(s.Size))
 }

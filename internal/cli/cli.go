@@ -15,6 +15,7 @@ import (
 	"github.com/gajendrarahul/porthook/internal/config"
 	"github.com/gajendrarahul/porthook/internal/output"
 	"github.com/gajendrarahul/porthook/internal/ports"
+	"github.com/gajendrarahul/porthook/internal/webhook/replay"
 )
 
 // Env is the process environment, passed in so that tests can replace it.
@@ -32,6 +33,8 @@ type Env struct {
 	Build          buildinfo.Info
 	System         ports.System
 	Containers     ports.ContainerSource
+	// Resolver replaces DNS in tests. Nil means the system resolver.
+	Resolver replay.Resolver
 }
 
 // app carries state shared by the commands of one invocation.
@@ -67,7 +70,7 @@ func (a *app) rootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:           buildinfo.Name,
 		Short:         "Your local development command center",
-		Long:          "Porthook helps you resolve local port conflicts and work with webhooks.\n\nThis is an early development build: captured webhooks cannot be replayed yet.",
+		Long:          "Porthook helps you resolve local port conflicts and work with webhooks.",
 		Args:          noArgs,
 		RunE:          showHelp,
 		SilenceErrors: true,

@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gajendrarahul/porthook/internal/view"
 	"github.com/gajendrarahul/porthook/internal/webhook"
 	"github.com/gajendrarahul/porthook/internal/webhook/store"
 )
@@ -135,9 +136,9 @@ func TestWebhookInspectRaw(t *testing.T) {
 
 func TestLongBodyIsCut(t *testing.T) {
 	r := github()
-	r.Body = []byte(strings.Repeat("é", maxShownBody))
+	r.Body = []byte(strings.Repeat("é", view.MaxBody))
 	got := runEnv(t, seed(t, r), t.TempDir(), nil, "webhook", "inspect", "g")
-	if len(got.stdout) > maxShownBody+1000 || !strings.Contains(got.stdout, "cut here") || strings.Contains(got.stdout, `\x`) {
+	if len(got.stdout) > view.MaxBody+1000 || !strings.Contains(got.stdout, "cut here") || strings.Contains(got.stdout, `\x`) {
 		t.Errorf("got %d bytes", len(got.stdout))
 	}
 }

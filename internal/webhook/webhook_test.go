@@ -55,6 +55,15 @@ func TestRedactHeader(t *testing.T) {
 	}
 }
 
+func TestIsCredential(t *testing.T) {
+	r := NewRedactor([]string{"x-customer"})
+	for name, want := range map[string]bool{"Authorization": true, "X-Customer": true, "Stripe-Signature": false, "Accept": false} {
+		if got := r.IsCredential(name); got != want {
+			t.Errorf("IsCredential(%s) = %v", name, got)
+		}
+	}
+}
+
 func TestRedactTarget(t *testing.T) {
 	for in, want := range map[string]string{
 		"/a":                          "/a",

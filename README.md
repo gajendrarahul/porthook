@@ -2,7 +2,7 @@
 
 **Your local development command center.**
 
-> **Status: early development.** On Linux, Porthook shows which process or Docker container is using a port and can stop it. It also captures webhooks for inspection. Replaying and exporting them is not implemented yet.
+> **Status: early development.** On Linux, Porthook shows which process or Docker container is using a port and can stop it. It also captures webhooks, replays them against your app, and exports them as `curl` commands.
 
 Porthook is an open-source, local-first CLI/TUI, written in Go, for two everyday development problems:
 
@@ -40,7 +40,7 @@ porthook ports scan --all                     # check every port
 porthook ports inspect 8000                   # full detail for one port
 porthook ports stop 8000                      # show the owner, ask, then stop it
 porthook ports --json                         # for scripts
-porthook tui                                  # browse and stop interactively
+porthook tui                                  # ports and webhooks, interactively
 ```
 
 Processes of other users are hidden unless you run Porthook with `sudo`.
@@ -49,19 +49,16 @@ Processes of other users are hidden unless you run Porthook with `sudo`.
 porthook webhook listen                       # capture on 127.0.0.1:4780
 porthook webhook list --search invoice.paid
 porthook webhook inspect <id>                 # an ID can be shortened
+porthook webhook replay <id> --to http://localhost:8000/api/webhooks/stripe
+porthook webhook replay <id> --resign <name>  # with a new Stripe or GitHub signature
+porthook webhook history <id>
+porthook webhook export <id>                  # as a curl command
 porthook webhook purge --older-than 7d
 ```
 
 Captured requests, including credentials in their headers, are stored unencrypted in a database that only your user can read. They are deleted after 7 days by default. See [security](docs/SECURITY.md#sensitive-data).
 
-## Planned usage
-
-These commands do not work yet.
-
-```bash
-porthook webhook replay <id> --to http://localhost:8000/api/webhooks/stripe
-porthook webhook export <id> --format curl
-```
+Signing secrets are read from environment variables that you name in the [configuration](docs/CONFIGURATION.md). Replays to another machine need your approval.
 
 To receive webhooks from the internet, point Cloudflare Tunnel, ngrok, or the Stripe CLI at the local listener. Porthook does not provide a tunnel.
 

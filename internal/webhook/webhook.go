@@ -80,11 +80,21 @@ func NewRedactor(headers []string) Redactor {
 	return Redactor{extra}
 }
 
+func (r Redactor) hides(name string) bool {
+	return sensitiveHeader.MatchString(name) || slices.Contains(r.extra, name)
+}
+
+// IsCredential reports whether a header could give access to something. A
+// signature is secret-looking, but only proves who sent one particular body.
+func (r Redactor) IsCredential(name string) bool {
+	return r.hides(name) && !strings.Contains(strings.ToLower(name), "signature")
+}
+
 // Header returns a copy of h with sensitive values hidden.
 func (r Redactor) Header(h http.Header) http.Header {
 	out := h.Clone()
 	for name, values := range out {
-		if sensitiveHeader.MatchString(name) || slices.Contains(r.extra, name) {
+		if r.hides(name) {
 			for i := range values {
 				values[i] = Redacted
 			}

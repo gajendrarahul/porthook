@@ -19,9 +19,9 @@ Global flags: `--config <file>`, `--json`, `--no-color` (added with the first co
 | `porthook webhook listen` | `--host`, `--port`, `--status`, `--max-body`, `--allow-remote` |
 | `porthook webhook list` | `--method`, `--path`, `--since`, `--search`, `--limit 50` |
 | `porthook webhook inspect <id>` | `--raw` (exact body only), `--show-secrets` |
-| `porthook webhook replay <id>` | `--to <url>`, `--header 'K: V'`, `--remove-header K`, `--resign <profile>`, `--allow-host <host>`, `--send-credentials`, `--timeout 30s`, `--yes` |
+| `porthook webhook replay <id>` | `--to <url>`, `--header 'K: V'`, `--remove-header K`, `--resign <profile>`, `--allow-host <host>`, `--send-credentials`, `--timeout 30s` |
 | `porthook webhook history <id>` | Replay attempts for a capture |
-| `porthook webhook export <id>` | `--format curl\|json`, `--include-secrets`, `--output <file>` |
+| `porthook webhook export <id>` | `--format curl\|json`, `--to`, `--include-secrets`, `--output <file>` |
 | `porthook webhook delete <id>...` | `--yes` |
 | `porthook webhook purge` | `--older-than <duration>` or `--all`, plus `--yes` |
 
@@ -30,7 +30,7 @@ Rules:
 - IDs may be shortened to any unambiguous prefix.
 - Results go to stdout. Logs, prompts, warnings and errors go to stderr.
 - Destructive commands prompt on a terminal. Without a terminal, or with `--json`, they need `--yes`.
-- `--yes` never implies `--force`, never picks between several owners, and never allows a new replay host.
+- `--yes` never implies `--force`, and never picks between several owners. `replay` has no `--yes`: a new host must be named with `--allow-host`.
 - Colour is off when stdout is not a terminal or `NO_COLOR` is set.
 
 ### Exit codes
@@ -143,19 +143,15 @@ type Recorder interface { // nil means the request survives a crash
 }
 
 // package webhook/replay
-type Store interface {
-    Request(ctx context.Context, id string) (webhook.Request, error)
-    RecordAttempt(ctx context.Context, a Attempt) error
-}
 type Resolver interface {
     LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
 }
+func (s Service) Prepare(ctx context.Context, r webhook.Request, o Options) (Plan, error) // sends nothing
+func (s Service) Send(ctx context.Context, p Plan, approved bool) (webhook.Attempt, error)
 
 // package webhook/signature
-type Scheme interface {
-    Verify(h http.Header, body, secret []byte, now time.Time) Result
-    Sign(h http.Header, body, secret []byte, now time.Time) error
-}
+func Inspect(h http.Header, body []byte, profiles []Profile) (Check, bool)
+func Sign(h http.Header, body []byte, p Profile, now time.Time) error
 ```
 
 Partial results are normal: the inspector returns usable listeners with per-item reasons, and Docker being absent is a warning, not a failure.
@@ -166,18 +162,7 @@ Limits (configurable): 5 MiB body, 64 KiB headers, 32 concurrent requests, 5 s h
 
 Bodies are stored as received after HTTP transfer decoding; `Content-Encoding` is left untouched. Go's `net/http` normalises header name case and does not retain the order of different headers. Repeated values keep their order. This is documented as a fidelity limit.
 
-The `requests` table is defined in `internal/webhook/store/migrations/`. Milestone 5 adds:
-
-```sql
-CREATE TABLE replays (
-  id TEXT PRIMARY KEY,
-  request_id TEXT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
-  started_at INTEGER NOT NULL, duration_ms INTEGER NOT NULL, url TEXT NOT NULL,
-  signature_mode TEXT NOT NULL, overridden_headers TEXT NOT NULL,
-  status INTEGER, response_headers TEXT, response_body BLOB,
-  response_truncated INTEGER NOT NULL DEFAULT 0, error TEXT
-) STRICT;
-```
+The tables `requests` and `replays` are defined in `internal/webhook/store/migrations/`. Deleting a request deletes its replays. Secrets in replay URLs and response headers are hidden before they are stored.
 
 - A trigger rejects updates to `requests`, so captures are immutable at the database level.
 - WAL mode, foreign keys, a 5 s busy timeout, and `secure_delete`. A listener and other commands can run together.
@@ -186,7 +171,7 @@ CREATE TABLE replays (
 - IDs are 12 random lowercase base32 characters. Ordering uses `received_at`.
 - The sender is answered before the terminal is updated, so a paused terminal cannot delay it.
 - Retention runs at listener start and in each insert transaction: 7 days, 1,000 requests, 256 MiB of bodies. The request being saved is never the one removed.
-- Replay response bodies are kept up to 64 KiB.
+- The last 100 replays of a request are kept, with response bodies up to 64 KiB.
 
 ## 7. Replay, signatures and export
 
@@ -196,7 +181,7 @@ CREATE TABLE replays (
 
 **Destinations.** See [SECURITY.md](SECURITY.md#replay-destinations).
 
-**Signature modes.** Every replay is labelled `original`, `resigned` or `none`.
+**Signature modes.** Every replay is labelled `original`, `resigned`, `overridden` or `none`.
 
 - Stripe: HMAC-SHA256 over `timestamp.body`, with a new timestamp when re-signing.
 - GitHub: HMAC-SHA256 over the body (`X-Hub-Signature-256`).
