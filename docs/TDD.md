@@ -81,6 +81,8 @@ Rules:
 2. Collect the wanted socket inodes, then read `/proc/<pid>/fd` links to find their holders.
 3. Read name, command line, executable, UID and start time for those processes only.
 
+The kernel's process name can be misleading: Node.js reports `MainThread`. It is used only when the executable or the first two arguments confirm it; otherwise the executable's name is shown.
+
 Details that affect correctness:
 
 - **Permissions.** Another user's `/proc/<pid>/fd` is unreadable without elevated rights. The socket's UID is still available, so report "owned by user mysql; run with sudo for details". Porthook never elevates itself.

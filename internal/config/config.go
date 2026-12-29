@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -23,6 +24,8 @@ const (
 )
 
 const defaultLogLevel = "warn"
+
+var defaultCommonPorts = []uint16{80, 443, 3306, 5432, 6379, 8000, 8080, 9000}
 
 // Source says where a value came from.
 type Source string
@@ -57,11 +60,18 @@ type LogLevel struct {
 	Source Source
 }
 
+// PortList is a resolved list of ports, sorted and without duplicates.
+type PortList struct {
+	Ports  []uint16
+	Source Source
+}
+
 // Config holds the effective settings.
 type Config struct {
-	Location   Location
-	FileLoaded bool
-	LogLevel   LogLevel
+	Location    Location
+	FileLoaded  bool
+	LogLevel    LogLevel
+	CommonPorts PortList
 }
 
 // file mirrors the YAML document. Pointers distinguish absent values.
@@ -69,6 +79,9 @@ type file struct {
 	Log struct {
 		Level *string `yaml:"level"`
 	} `yaml:"log"`
+	Ports struct {
+		Common *[]int `yaml:"common"`
+	} `yaml:"ports"`
 }
 
 // Locate finds the configuration file path without reading the file.
@@ -114,6 +127,9 @@ func Load(in Inputs) (Config, error) {
 	if cfg.LogLevel, err = in.logLevel(f); err != nil {
 		return Config{}, err
 	}
+	if cfg.CommonPorts, err = commonPorts(f); err != nil {
+		return Config{}, fmt.Errorf("ports.common in config file: %w", err)
+	}
 	return cfg, nil
 }
 
@@ -144,6 +160,30 @@ func (in Inputs) logLevel(f file) (LogLevel, error) {
 		return LogLevel{}, fmt.Errorf("%s: %w", name, err)
 	}
 	return LogLevel{level, source}, nil
+}
+
+func commonPorts(f file) (PortList, error) {
+	if f.Ports.Common == nil {
+		return PortList{slices.Clone(defaultCommonPorts), SourceDefault}, nil
+	}
+	if len(*f.Ports.Common) == 0 {
+		return PortList{}, errors.New("list at least one port, or remove the key to use the defaults")
+	}
+	list, err := ParsePorts(*f.Ports.Common)
+	return PortList{list, SourceFile}, err
+}
+
+// ParsePorts validates port numbers, sorts them and removes duplicates.
+func ParsePorts(numbers []int) ([]uint16, error) {
+	out := make([]uint16, 0, len(numbers))
+	for _, n := range numbers {
+		if n < 1 || n > 65535 {
+			return nil, fmt.Errorf("port %d is out of range (1-65535)", n)
+		}
+		out = append(out, uint16(n))
+	}
+	slices.Sort(out)
+	return slices.Compact(out), nil
 }
 
 func parseLevel(s string) (slog.Level, error) {

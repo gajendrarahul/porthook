@@ -1,0 +1,5 @@
+PORT  PROTO  ADDRESS    PID  PROCESS         USER
+3306  tcp    127.0.0.1  -    (unknown)       mysql
+8000  tcp    ::         50   node (+1 more)  me
+
+Nothing listening on: 80, 443, 5432, 6379, 8080, 9000

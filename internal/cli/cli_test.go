@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/gajendrarahul/porthook/internal/buildinfo"
+	"github.com/gajendrarahul/porthook/internal/ports"
 )
 
 type result struct {
@@ -17,9 +18,15 @@ type result struct {
 	stdout, stderr string
 }
 
-// run executes a command isolated from the real environment. configDir may be
-// empty when the command should not need one.
+// run is runWith without a port inspector.
 func run(t *testing.T, configDir string, env map[string]string, args ...string) result {
+	t.Helper()
+	return runWith(t, nil, configDir, env, args...)
+}
+
+// runWith executes a command isolated from the real environment. configDir may be
+// empty when the command should not need one.
+func runWith(t *testing.T, in ports.Inspector, configDir string, env map[string]string, args ...string) result {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	code := Run(t.Context(), args, Env{
@@ -32,6 +39,7 @@ func run(t *testing.T, configDir string, env map[string]string, args ...string) 
 			}
 			return configDir, nil
 		},
+		Ports: in,
 		Build: buildinfo.Info{
 			Version: "v0.1.0", Commit: "abc123", Date: "2026-01-02T03:04:05Z",
 			Go: "go1.27.0", Platform: "linux/amd64",

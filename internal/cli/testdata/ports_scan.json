@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "kind": "ports.scan",
+  "data": {
+    "scope": {
+      "all": false,
+      "ports": [
+        80,
+        443,
+        3306,
+        5432,
+        6379,
+        8000,
+        8080,
+        9000
+      ],
+      "protocols": [
+        "tcp",
+        "udp"
+      ]
+    },
+    "listeners": [
+      {
+        "protocol": "tcp",
+        "address": "127.0.0.1",
+        "port": 3306,
+        "owner_kind": "unknown",
+        "uid": 102,
+        "user": "mysql",
+        "processes": [],
+        "reason": "permission_denied"
+      },
+      {
+        "protocol": "tcp",
+        "address": "::",
+        "port": 8000,
+        "owner_kind": "process",
+        "uid": 1000,
+        "user": "me",
+        "processes": [
+          {
+            "pid": 50,
+            "parent_pid": 1,
+            "name": "node",
+            "executable": "/usr/bin/node",
+            "uid": 1000,
+            "user": "me",
+            "started_at": "2026-01-02T03:04:05Z"
+          },
+          {
+            "pid": 51,
+            "parent_pid": 50,
+            "name": "node",
+            "executable": "",
+            "uid": 1000,
+            "user": "me",
+            "started_at": ""
+          }
+        ],
+        "reason": ""
+      }
+    ]
+  },
+  "warnings": [
+    "Some owners are hidden because their processes belong to other users. Running with sudo may show them."
+  ]
+}
