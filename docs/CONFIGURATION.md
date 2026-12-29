@@ -1,6 +1,8 @@
 # Configuration
 
-Status: draft for approval. Porthook will work with no configuration file.
+Porthook works with no configuration file.
+
+**Available now:** `log.level` only. The other settings below are planned, and are rejected as unknown keys until the milestone that adds them.
 
 ## Precedence
 
@@ -20,7 +22,7 @@ Under `sudo`, the home directory may be root's. `ports` commands never write fil
 
 ## Settings
 
-Values shown are the defaults, except the signature profile, which is an example. Sections arrive with the milestone that uses them.
+Values shown are the defaults, except the signature profile, which is an example.
 
 ```yaml
 log:

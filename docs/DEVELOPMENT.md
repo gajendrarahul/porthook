@@ -1,7 +1,5 @@
 # Development Guide
 
-Status: draft for approval. The Makefile and workflows arrive in Milestone 1.
-
 ## Requirements
 
 - Go 1.26 or newer. Current Bubble Tea v2 and `modernc.org/sqlite` releases declare this minimum.
@@ -11,15 +9,18 @@ Status: draft for approval. The Makefile and workflows arrive in Milestone 1.
 
 `golangci-lint`, `goreleaser` and `gh` are not needed for Milestone 1.
 
-## Planned commands
+## Commands
 
 ```bash
 make build      # static binary in ./bin
 make test       # unit and integration tests
 make race       # tests with the race detector
 make check      # formatting, vet, tests
-make cross      # compile for all target platforms
+make cross      # compile for all target platforms (add -j to run in parallel)
+make vuln       # known-vulnerability check; needs network access
 ```
+
+If `make vuln` reports a standard library issue, your Go patch release is probably out of date. Update Go, or run `GOTOOLCHAIN=go1.27.5 make vuln` (or a newer patch).
 
 ## Conventions
 

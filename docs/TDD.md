@@ -4,7 +4,7 @@ Status: draft for approval. Go snippets show intended contracts, not existing co
 
 ## 1. CLI contract
 
-Global flags: `--config <file>`, `--json`, `--no-color`, `--log-level <level>`, `--help`.
+Global flags: `--config <file>`, `--json`, `--no-color` (added with the first coloured output), `--log-level <level>`, `--help`.
 
 | Command | Behaviour |
 |---|---|

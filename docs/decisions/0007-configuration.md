@@ -1,6 +1,6 @@
 # 0007: Configuration format and sources
 
-Status: proposed
+Status: accepted (implemented in Milestone 1)
 
 ## Context
 
