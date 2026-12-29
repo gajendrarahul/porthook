@@ -3,9 +3,12 @@ package docker
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"os"
+	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/sys/windows"
@@ -40,7 +43,7 @@ func dial(ctx context.Context, path string) (net.Conn, error) {
 		h, err := windows.CreateFile(name, windows.GENERIC_READ|windows.GENERIC_WRITE, 0, nil, windows.OPEN_EXISTING,
 			windows.FILE_FLAG_OVERLAPPED|windows.SECURITY_SQOS_PRESENT|windows.SECURITY_ANONYMOUS, 0)
 		if err == nil {
-			return pipe{os.NewFile(uintptr(h), path)}, nil
+			return &pipe{handle: h, path: path}, nil
 		}
 		if !errors.Is(err, windows.ERROR_PIPE_BUSY) {
 			return nil, &os.PathError{Op: "open", Path: path, Err: err}
@@ -53,12 +56,97 @@ func dial(ctx context.Context, path string) (net.Conn, error) {
 	}
 }
 
-// pipe makes a named pipe usable as a connection. Since Go 1.25, os.File
-// supports deadlines and simultaneous reads and writes on such handles.
-type pipe struct{ *os.File }
+// pipe is a connection over a named pipe. An os.File would do, but it has a
+// data race when it is read and written at the same time, as HTTP does.
+type pipe struct {
+	handle windows.Handle
+	path   string
 
-func (p pipe) LocalAddr() net.Addr  { return pipeAddr(p.Name()) }
-func (p pipe) RemoteAddr() net.Addr { return pipeAddr(p.Name()) }
+	mu     sync.Mutex // guards closed, and starting an operation against Close
+	closed bool
+	active sync.WaitGroup
+}
+
+func (p *pipe) Read(b []byte) (int, error) {
+	if len(b) == 0 {
+		return 0, nil
+	}
+	n, err := p.do(b, windows.ReadFile)
+	if errors.Is(err, windows.ERROR_BROKEN_PIPE) || errors.Is(err, windows.ERROR_PIPE_NOT_CONNECTED) || err == nil && n == 0 {
+		return n, io.EOF
+	}
+	return n, err
+}
+
+func (p *pipe) Write(b []byte) (int, error) {
+	total := 0
+	for total < len(b) {
+		n, err := p.do(b[total:], windows.WriteFile)
+		total += n
+		if err != nil {
+			return total, err
+		}
+		if n == 0 {
+			return total, io.ErrShortWrite
+		}
+	}
+	return total, nil
+}
+
+// do starts an operation and waits until it finishes or Close cancels it.
+func (p *pipe) do(b []byte, start func(windows.Handle, []byte, *uint32, *windows.Overlapped) error) (int, error) {
+	event, err := windows.CreateEvent(nil, 1, 0, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = windows.CloseHandle(event) }()
+	o := &windows.Overlapped{HEvent: event}
+	// Windows uses both until the operation is over.
+	var pin runtime.Pinner
+	defer pin.Unpin()
+	pin.Pin(o)
+	pin.Pin(&b[0])
+
+	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return 0, net.ErrClosed
+	}
+	p.active.Add(1)
+	defer p.active.Done()
+	err = start(p.handle, b, nil, o)
+	p.mu.Unlock()
+
+	var n uint32
+	if err == nil || errors.Is(err, windows.ERROR_IO_PENDING) {
+		err = windows.GetOverlappedResult(p.handle, o, &n, true)
+	}
+	if errors.Is(err, windows.ERROR_OPERATION_ABORTED) {
+		err = net.ErrClosed
+	}
+	return int(n), err
+}
+
+func (p *pipe) Close() error {
+	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return net.ErrClosed
+	}
+	p.closed = true
+	_ = windows.CancelIoEx(p.handle, nil) // fails if nothing is in progress
+	p.mu.Unlock()
+	p.active.Wait()
+	return windows.CloseHandle(p.handle)
+}
+
+func (p *pipe) LocalAddr() net.Addr  { return pipeAddr(p.path) }
+func (p *pipe) RemoteAddr() net.Addr { return pipeAddr(p.path) }
+
+// Deadlines are not needed: the HTTP client closes the connection instead.
+func (p *pipe) SetDeadline(time.Time) error      { return os.ErrNoDeadline }
+func (p *pipe) SetReadDeadline(time.Time) error  { return os.ErrNoDeadline }
+func (p *pipe) SetWriteDeadline(time.Time) error { return os.ErrNoDeadline }
 
 type pipeAddr string
 

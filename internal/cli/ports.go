@@ -16,7 +16,9 @@ import (
 	"github.com/gajendrarahul/porthook/internal/ports"
 )
 
-var hiddenOwnerHint = "Some owners are hidden because their processes belong to other users. Running " + ports.ElevatedHow + " may show them."
+func hiddenOwnerHint() string {
+	return "Some owners are hidden because their processes belong to other users. Running " + ports.ElevatedHow + " may show them."
+}
 
 type scanFlags struct {
 	ports    []int
@@ -189,7 +191,7 @@ func scanWarnings(r ports.Result) []string {
 	var out []string
 	hidden := func(l ports.Listener) bool { return l.Reason == ports.ReasonPermission }
 	if slices.ContainsFunc(r.Listeners, hidden) {
-		out = append(out, hiddenOwnerHint)
+		out = append(out, hiddenOwnerHint())
 	}
 	// Not using Docker is normal and needs no warning.
 	if r.DockerErr != nil && !errors.Is(r.DockerErr, ports.ErrNoDocker) {

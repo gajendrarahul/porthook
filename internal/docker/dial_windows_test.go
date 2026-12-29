@@ -2,11 +2,13 @@ package docker
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/windows"
 )
@@ -55,6 +57,25 @@ func TestNamedPipe(t *testing.T) {
 	}
 	if seen := <-h; len(seen) != 2 || seen[1] != "GET /v1.45/containers/json" {
 		t.Errorf("requests: %q", seen)
+	}
+}
+
+func TestHangingPipeRespectsContext(t *testing.T) {
+	name := fmt.Sprintf("porthook-hang-%d", os.Getpid())
+	path, err := windows.UTF16PtrFromString(pipePrefix + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := windows.CreateNamedPipe(path, windows.PIPE_ACCESS_DUPLEX|windows.FILE_FLAG_OVERLAPPED, windows.PIPE_TYPE_BYTE, 1, 4096, 4096, 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = windows.CloseHandle(h) }() // it never answers
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	_, err = client("", map[string]string{"DOCKER_HOST": "npipe:////./pipe/" + name}).Containers(ctx)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("got %v", err)
 	}
 }
 

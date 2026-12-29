@@ -3,11 +3,12 @@
 # it, exports it and stops the listener. Touches only its own files and process.
 set -euo pipefail
 bin=$1
+trap 'echo "::error title=Smoke test failed::line $LINENO: $BASH_COMMAND"' ERR
 dir=$(mktemp -d)
 listener=
 trap '[ -z "$listener" ] || kill "$listener" 2>/dev/null || true; rm -rf "$dir" 2>/dev/null || true' EXIT
 if command -v cygpath >/dev/null; then native=$(cygpath -w "$dir"); else native=$dir; fi
-export XDG_DATA_HOME=$native XDG_CONFIG_HOME=$native HOME=$native LocalAppData=$native AppData=$native
+export XDG_DATA_HOME=$native XDG_CONFIG_HOME=$native HOME=$native LOCALAPPDATA=$native APPDATA=$native
 
 check() { # name, text to find, output
   if ! grep -qF -- "$2" <<<"$3"; then

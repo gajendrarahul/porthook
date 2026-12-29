@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -250,7 +251,7 @@ func TestExportToFile(t *testing.T) {
 	if r := runEnv(t, env, t.TempDir(), nil, args...); r.code != exitOK || r.stdout != "" {
 		t.Fatalf("got %+v", r)
 	}
-	if _, err := exec.LookPath("curl"); err == nil {
+	if _, err := exec.LookPath("curl"); err == nil && runtime.GOOS != "windows" {
 		out, err := exec.Command("sh", path).CombinedOutput()
 		srv.Close() // wait for the handler before looking at what it received
 		if err != nil || len(*got) != 1 || (*got)[0].body != string(github().Body) {

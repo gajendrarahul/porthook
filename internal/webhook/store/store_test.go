@@ -252,6 +252,31 @@ func TestPrivateFiles(t *testing.T) {
 	}
 }
 
+func TestURIPath(t *testing.T) {
+	for in, want := range map[string]string{"/home/me/w.db": "/home/me/w.db", "C:/Users/me/w.db": "/C:/Users/me/w.db"} {
+		if got := uriPath(in); got != want {
+			t.Errorf("uriPath(%s) = %s", in, got)
+		}
+	}
+}
+
+// The name of a user's directory may contain characters that mean something in
+// a URI.
+func TestUnusualDirectory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a b%20#é&=", "w.db")
+	s, err := Create(t.Context(), path, Retention{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	record(t, s, request("a", 0, "x"))
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestOpenDoesNotCreate(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "w.db")
 	if _, err := Open(t.Context(), path); !errors.Is(err, ErrNoDatabase) {

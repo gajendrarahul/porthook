@@ -75,13 +75,14 @@ jobs:
         env:
           ARCHIVE: ${{ matrix.archive }}
         run: |
+          trap 'echo "::error title=Install failed::line $LINENO: $BASH_COMMAND"' ERR
           cd archives
           file=$(ls porthook_*_"$ARCHIVE")
           if command -v sha256sum >/dev/null; then sum=(sha256sum); else sum=(shasum -a 256); fi
           grep -F " $file" checksums.txt | tr -d '\r' | "${sum[@]}" -c -
           mkdir installed
           case $file in
-            *.zip) unzip -q "$file" -d installed ;;
+            *.zip) pwsh -NoProfile -Command "Expand-Archive '$file' installed" ;;
             *) tar -xzf "$file" -C installed ;;
           esac
           test -s installed/THIRD_PARTY_LICENSES.txt
