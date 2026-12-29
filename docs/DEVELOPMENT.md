@@ -16,6 +16,7 @@ make build      # static binary in ./bin
 make test       # unit and integration tests
 make race       # tests with the race detector
 make check      # formatting, vet, tests
+make test-docker  # optional; creates and stops its own container
 make cross      # compile for all target platforms (add -j to run in parallel)
 make vuln       # known-vulnerability check; needs network access
 ```
@@ -41,6 +42,7 @@ Before adding one, record maintenance, adoption, licence, security history, size
 | `go.yaml.in/yaml/v3` | v3.0.6 | Config | M1 |
 | `charm.land/bubbletea/v2` | v2.4.1 | TUI | M3 |
 | `charm.land/lipgloss/v2` | v2.1.1 | Styling | M3 |
+| `github.com/charmbracelet/x/term` | v0.2.2 | Terminal detection; already used by Bubble Tea | M3 |
 | `modernc.org/sqlite` | v1.64.0 | Storage | M4 |
 | `golang.org/x/sys` | v0.51.0 | Windows APIs | M6 |
 

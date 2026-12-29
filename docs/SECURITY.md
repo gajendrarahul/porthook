@@ -33,6 +33,7 @@ Porthook runs with the user's own rights. It cannot protect against another prog
 - Show name, PID, user, command and port before asking.
 - Command lines can hold passwords. Show them in `inspect` and the confirmation, not in scan lists, and mask common secret-looking arguments.
 - Never call `sudo` or request elevation. Explain what is missing.
+- Processes are never killed without `--force` or its TUI equivalent. Docker kills a container that ignores a normal stop; the prompt says so.
 - Access to the Docker socket is effectively root access. Porthook uses only three operations: ping, list and stop.
 
 ## Listener

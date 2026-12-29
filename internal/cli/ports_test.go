@@ -140,9 +140,9 @@ func TestPortsNeutraliseTerminalEscapes(t *testing.T) {
 	for _, args := range [][]string{
 		{"ports", "--all"}, {"ports", "--all", "--json"},
 		{"ports", "inspect", "7000"}, {"ports", "inspect", "7000", "--json"},
-		{"\x1b[2J"},
+		{"\x1b[2J"}, {"ports", "inspect", "81"}, {"ports", "stop", "7000"}, {"ports", "stop", "81", "--container", "\x1b"},
 	} {
-		got := runWith(t, sample, t.TempDir(), nil, args...)
+		got := runEnv(t, Env{System: sample, Containers: evilDocker}, t.TempDir(), nil, args...)
 		if strings.ContainsAny(got.stdout+got.stderr, "\x1b\x07\u202e") {
 			t.Errorf("%q: unsafe output %+v", args, got)
 		}
@@ -169,7 +169,11 @@ func TestPortsInvalidUsage(t *testing.T) {
 	}
 }
 
-type unsupportedPorts struct{}
+func (fakePorts) Ancestors() ([]int, error)                      { return nil, nil }
+func (fakePorts) Signal(ports.Identity, ports.StopMode) error    { return nil }
+func (fakePorts) WaitExit(context.Context, ports.Identity) error { return nil }
+
+type unsupportedPorts struct{ fakePorts }
 
 func (unsupportedPorts) Listeners(context.Context, ports.Filter) ([]ports.Listener, error) {
 	return nil, ports.ErrUnsupported

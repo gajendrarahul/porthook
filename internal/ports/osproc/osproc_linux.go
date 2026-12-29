@@ -25,7 +25,7 @@ type inspector struct {
 	userName func(uid uint32) string
 }
 
-func newInspector() ports.Inspector {
+func newSystem() ports.System {
 	return inspector{root: "/proc", userName: lookupUser}
 }
 
@@ -187,7 +187,7 @@ func (in inspector) process(pid int, boot time.Time) *ports.Process {
 	if err != nil {
 		return nil
 	}
-	p := &ports.Process{PID: pid, ParentPID: st.parent}
+	p := &ports.Process{PID: pid, ParentPID: st.parent, StartToken: st.startTicks}
 	if !boot.IsZero() {
 		p.StartedAt = boot.Add(time.Duration(st.startTicks) * (time.Second / ticksPerSecond))
 	}
@@ -196,6 +196,9 @@ func (in inspector) process(pid int, boot time.Time) *ports.Process {
 	}
 	if data, err := os.ReadFile(in.path(pid, "cmdline")); err == nil {
 		p.Args = parseCmdline(string(data))
+	}
+	if data, err := os.ReadFile(in.path(pid, "cgroup")); err == nil {
+		p.Service, p.UserUnit = parseService(string(data))
 	}
 	p.Executable, _ = os.Readlink(in.path(pid, "exe")) // needs the same user or root
 	p.Name = displayName(st.comm, p.Executable, p.Args)

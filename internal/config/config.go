@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -23,7 +24,10 @@ const (
 	EnvLogLevel = "PORTHOOK_LOG_LEVEL"
 )
 
-const defaultLogLevel = "warn"
+const (
+	defaultLogLevel    = "warn"
+	defaultStopTimeout = 10 * time.Second
+)
 
 var defaultCommonPorts = []uint16{80, 443, 3306, 5432, 6379, 8000, 8080, 9000}
 
@@ -66,12 +70,26 @@ type PortList struct {
 	Source Source
 }
 
+// Duration is a resolved length of time.
+type Duration struct {
+	Value  time.Duration
+	Source Source
+}
+
+// Bool is a resolved on/off setting.
+type Bool struct {
+	Value  bool
+	Source Source
+}
+
 // Config holds the effective settings.
 type Config struct {
 	Location    Location
 	FileLoaded  bool
 	LogLevel    LogLevel
 	CommonPorts PortList
+	StopTimeout Duration
+	Docker      Bool
 }
 
 // file mirrors the YAML document. Pointers distinguish absent values.
@@ -80,7 +98,9 @@ type file struct {
 		Level *string `yaml:"level"`
 	} `yaml:"log"`
 	Ports struct {
-		Common *[]int `yaml:"common"`
+		Common      *[]int  `yaml:"common"`
+		StopTimeout *string `yaml:"stop_timeout"`
+		Docker      *bool   `yaml:"docker"`
 	} `yaml:"ports"`
 }
 
@@ -129,6 +149,18 @@ func Load(in Inputs) (Config, error) {
 	}
 	if cfg.CommonPorts, err = commonPorts(f); err != nil {
 		return Config{}, fmt.Errorf("ports.common in config file: %w", err)
+	}
+	cfg.StopTimeout = Duration{defaultStopTimeout, SourceDefault}
+	if s := f.Ports.StopTimeout; s != nil {
+		d, err := time.ParseDuration(*s)
+		if err != nil || d <= 0 {
+			return Config{}, fmt.Errorf("ports.stop_timeout in config file: %q is not a positive duration such as 10s", *s)
+		}
+		cfg.StopTimeout = Duration{d, SourceFile}
+	}
+	cfg.Docker = Bool{true, SourceDefault}
+	if f.Ports.Docker != nil {
+		cfg.Docker = Bool{*f.Ports.Docker, SourceFile}
 	}
 	return cfg, nil
 }

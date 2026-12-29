@@ -108,6 +108,7 @@ func socketInode(link string) (uint64, bool) {
 
 type stat struct {
 	comm       string
+	state      string // "Z" once it has exited but is not yet reaped
 	parent     int
 	startTicks uint64 // since boot
 }
@@ -132,7 +133,7 @@ func parseStat(s string) (stat, error) {
 	if err != nil {
 		return stat{}, fmt.Errorf("parse start time: %w", err)
 	}
-	return stat{s[open+1 : end], parent, start}, nil
+	return stat{s[open+1 : end], fields[0], parent, start}, nil
 }
 
 // parseUID returns the effective user from /proc/<pid>/status.
@@ -150,6 +151,26 @@ func parseUID(status string) (uint32, bool) {
 		return uint32(uid), err == nil
 	}
 	return 0, false
+}
+
+// parseService finds the systemd service in /proc/<pid>/cgroup. Programs
+// started from a terminal are in a scope and have none.
+func parseService(cgroup string) (name string, userUnit bool) {
+	for line := range strings.Lines(cgroup) {
+		path, ok := strings.CutPrefix(strings.TrimSpace(line), "0::")
+		if !ok {
+			continue
+		}
+		for part := range strings.SplitSeq(path, "/") {
+			switch {
+			case strings.HasPrefix(part, "user@") && strings.HasSuffix(part, ".service"):
+				name, userUnit = "", true // the user's manager itself
+			case strings.HasSuffix(part, ".service"):
+				name = part
+			}
+		}
+	}
+	return name, userUnit && name != ""
 }
 
 func parseCmdline(s string) []string {

@@ -27,7 +27,7 @@ Accepted when:
 
 ## Milestone 2: Port inspector (Linux)
 
-Status: in review.
+Status: complete.
 
 Build order: `/proc` parsers, process lookup, `ports` service, text output, JSON output, untrusted-text sanitising.
 
@@ -40,6 +40,8 @@ Accepted when:
 - The scan-time target is measured and recorded. Result on 2026-12-29 (WSL2, unprivileged, 500 processes, 30 runs): median 11 ms, maximum 28 ms, including startup. The target is 200 ms.
 
 ## Milestone 3: Port resolver
+
+Status: in review.
 
 Build order: Docker Desktop spike, Docker client, ownership matching, graceful stop, force stop, container stop, TUI.
 

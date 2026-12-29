@@ -35,7 +35,7 @@ Each is created only in the milestone that needs it.
 | `internal/output` | JSON envelope, tables, untrusted-text sanitising | 1-2 |
 | `internal/ports` | Port types, ownership correlation, stop workflow | 2-3 |
 | `internal/ports/osproc` | Sockets, processes and signals per OS | 2-3 |
-| `internal/docker` | Minimal Engine API client | 3 |
+| `internal/docker` | Minimal Engine API client; `cli` adapts it to `ports` | 3 |
 | `internal/tui` | Bubble Tea models | 3, 5 |
 | `internal/webhook` | Request types, redaction, retention rules | 4 |
 | `internal/webhook/server` | HTTP capture | 4 |

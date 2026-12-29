@@ -1,4 +1,4 @@
-PORT  PROTO  ADDRESS    PID  PROCESS         USER
+PORT  PROTO  ADDRESS    PID  OWNER           USER
 3306  tcp    127.0.0.1  -    (unknown)       mysql
 8000  tcp    ::         50   node (+1 more)  me
 

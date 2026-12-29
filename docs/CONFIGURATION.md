@@ -2,7 +2,7 @@
 
 Porthook works with no configuration file.
 
-**Available now:** `log.level` and `ports.common`. The other settings below are planned, and are rejected as unknown keys until the milestone that adds them.
+**Available now:** `log.level` and everything under `ports`. The other settings below are planned, and are rejected as unknown keys until the milestone that adds them.
 
 ## Precedence
 

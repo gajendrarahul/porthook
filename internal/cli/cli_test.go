@@ -26,25 +26,28 @@ func run(t *testing.T, configDir string, env map[string]string, args ...string) 
 
 // runWith executes a command isolated from the real environment. configDir may be
 // empty when the command should not need one.
-func runWith(t *testing.T, in ports.Inspector, configDir string, env map[string]string, args ...string) result {
+func runWith(t *testing.T, sys ports.System, configDir string, env map[string]string, args ...string) result {
+	t.Helper()
+	return runEnv(t, Env{System: sys}, configDir, env, args...)
+}
+
+// runEnv is the general form. It fills in the parts of e that tests share.
+func runEnv(t *testing.T, e Env, configDir string, env map[string]string, args ...string) result {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := Run(t.Context(), args, Env{
-		Stdout:    &stdout,
-		Stderr:    &stderr,
-		LookupEnv: func(k string) (string, bool) { v, ok := env[k]; return v, ok },
-		UserConfigDir: func() (string, error) {
-			if configDir == "" {
-				return "", errors.New("no config directory")
-			}
-			return configDir, nil
-		},
-		Ports: in,
-		Build: buildinfo.Info{
-			Version: "v0.1.0", Commit: "abc123", Date: "2026-01-02T03:04:05Z",
-			Go: "go1.27.0", Platform: "linux/amd64",
-		},
-	})
+	e.Stdout, e.Stderr = &stdout, &stderr
+	e.LookupEnv = func(k string) (string, bool) { v, ok := env[k]; return v, ok }
+	e.UserConfigDir = func() (string, error) {
+		if configDir == "" {
+			return "", errors.New("no config directory")
+		}
+		return configDir, nil
+	}
+	e.Build = buildinfo.Info{
+		Version: "v0.1.0", Commit: "abc123", Date: "2026-01-02T03:04:05Z",
+		Go: "go1.27.0", Platform: "linux/amd64",
+	}
+	code := Run(t.Context(), args, e)
 	return result{code, stdout.String(), stderr.String()}
 }
 

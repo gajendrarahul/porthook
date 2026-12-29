@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // inputs returns Inputs isolated from the real environment and home directory.
@@ -81,6 +82,18 @@ func TestCommonPorts(t *testing.T) {
 	}
 }
 
+func TestStopTimeoutAndDocker(t *testing.T) {
+	cfg, err := Load(inputs(t, nil, nil))
+	if err != nil || cfg.StopTimeout != (Duration{10 * time.Second, SourceDefault}) || cfg.Docker != (Bool{true, SourceDefault}) {
+		t.Errorf("default: got %+v, %v", cfg, err)
+	}
+	contents := "ports:\n  stop_timeout: 1m\n  docker: false\n"
+	cfg, err = Load(inputs(t, &contents, nil))
+	if err != nil || cfg.StopTimeout != (Duration{time.Minute, SourceFile}) || cfg.Docker != (Bool{false, SourceFile}) {
+		t.Errorf("file: got %+v, %v", cfg, err)
+	}
+}
+
 func TestLocatePrecedence(t *testing.T) {
 	env := map[string]string{EnvConfig: "env.yaml"}
 
@@ -134,6 +147,9 @@ func TestLoadRejects(t *testing.T) {
 		{"unknown section", "prots: {}\n", []string{"line 1", `unknown key "prots"`}},
 		{"bad level", "log:\n  level: loud\n", []string{"log.level", `"loud"`, "debug, info, warn or error"}},
 		{"port out of range", "ports:\n  common: [80, 70000]\n", []string{"ports.common", "70000"}},
+		{"bad timeout", "ports:\n  stop_timeout: 10\n", []string{"ports.stop_timeout", `"10"`}},
+		{"negative timeout", "ports:\n  stop_timeout: -1s\n", []string{"ports.stop_timeout"}},
+		{"docker not a boolean", "ports:\n  docker: maybe\n", []string{"line 2"}},
 		{"no ports", "ports:\n  common: []\n", []string{"ports.common"}},
 		{"port not a number", "ports:\n  common: [http]\n", []string{"line 2"}},
 		{"wrong type", "log: [1]\n", []string{"line 1"}},

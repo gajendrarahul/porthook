@@ -19,11 +19,16 @@ import (
 
 // Env is the process environment, passed in so that tests can replace it.
 type Env struct {
+	Stdin          io.Reader
 	Stdout, Stderr io.Writer
-	LookupEnv      func(string) (string, bool)
-	UserConfigDir  func() (string, error)
-	Build          buildinfo.Info
-	Ports          ports.Inspector
+	// Interactive reports whether a person can answer prompts, and FullScreen
+	// whether output also goes to a terminal.
+	Interactive, FullScreen bool
+	LookupEnv               func(string) (string, bool)
+	UserConfigDir           func() (string, error)
+	Build                   buildinfo.Info
+	System                  ports.System
+	Containers              ports.ContainerSource
 }
 
 // app carries state shared by the commands of one invocation.
@@ -75,7 +80,7 @@ func (a *app) rootCommand() *cobra.Command {
 	flags.BoolVar(&a.json, "json", false, "write results as JSON")
 	flags.StringVar(&a.logLevel, "log-level", "", "debug, info, warn or error (default warn)")
 
-	root.AddCommand(a.versionCommand(), a.configCommand(), a.portsCommand())
+	root.AddCommand(a.versionCommand(), a.configCommand(), a.portsCommand(), a.tuiCommand())
 	addCompletion(root)
 	return root
 }

@@ -102,27 +102,28 @@ Attribute a listener to a container only when protocol, port and bind address ma
 - Porthook never offers to stop a Docker forwarder or the daemon. It offers the container.
 - Only local Unix-socket and named-pipe endpoints are used. Ports from a remote daemon belong to another machine, so remote endpoints are skipped with a warning.
 
-How Docker Desktop's forwarded sockets look to an unprivileged WSL2 user needs a short spike at the start of Milestone 3.
+Checked on Docker Desktop with WSL2: a forwarded port appears as an IPv6 wildcard socket owned by root, with no process visible to an ordinary user. So a hidden owner counts as Docker's only when the socket belongs to root and the address matches.
 
 ## 4. Stopping processes
 
 ```go
 // Identity distinguishes a process from a later one that reuses its PID.
 type Identity struct {
-    PID       int
-    StartTime uint64 // OS-specific, opaque
+    PID        int
+    StartToken uint64 // OS-specific, opaque
 }
 
 type ProcessController interface {
-    // Stop re-verifies id, then signals that exact process.
-    Stop(ctx context.Context, id Identity, mode StopMode) error
-    Wait(ctx context.Context, id Identity) error
+    Ancestors() ([]int, error)
+    // Signal re-verifies id, then signals that exact process.
+    Signal(id Identity, mode StopMode) error
+    WaitExit(ctx context.Context, id Identity) error
 }
 ```
 
 On Linux: obtain a process handle (`os.FindProcess` uses a pidfd where the kernel supports it), then compare start time and confirm it still holds the socket, then signal through the handle. Opening the handle *before* the check is what closes the PID-reuse race. Kernels without pidfd leave a small documented window.
 
-Graceful is SIGTERM; force is SIGKILL. A graceful timeout exits with code 6 and suggests `--force`; it never escalates. Porthook refuses PID 1, itself, its ancestors and the Docker daemon. If several unrelated owners exist, `--pid` or `--container` is required. Afterwards the port is re-scanned, and a systemd unit found in the process's cgroup produces a hint such as `systemctl stop mysql`.
+Graceful is SIGTERM; force is SIGKILL. A graceful timeout exits with code 6 and suggests `--force`; it never escalates. Containers differ: Docker's stop call itself kills the container after the timeout, and the prompt says so. Porthook refuses PID 1, itself, its ancestors and the Docker daemon. If several unrelated owners exist, `--pid` or `--container` is required. Afterwards the port is re-scanned, and a systemd unit found in the process's cgroup produces a hint such as `systemctl stop mysql`.
 
 ## 5. Core interfaces
 

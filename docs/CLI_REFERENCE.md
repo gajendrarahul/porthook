@@ -36,20 +36,24 @@ The two are the same. They list TCP sockets that are listening and UDP sockets t
 | `-p`, `--port <n>` | Port to check. Repeat it, or separate ports with commas |
 | `--all` | Check every port. Cannot be combined with `--port` |
 | `--protocol <p>` | `tcp`, `udp` or `all`. Default `all` |
+| `--no-docker` | Do not look for containers |
 
 Without `--port` or `--all`, the `ports.common` setting is used. Finding nothing is still a success.
 
-When several processes share a socket, the table shows the parent and how many more there are. When the owner cannot be determined, the process is `(unknown)` and the socket's user is still shown. Docker containers are not identified yet, so their ports usually appear as unknown and owned by root.
+When several processes share a socket, the table shows the parent and how many more there are. When the owner cannot be determined, the process is `(unknown)` and the socket's user is still shown. Ports that Docker says it publishes, but that match no socket on this machine, are listed separately. If Docker cannot be reached, that is a warning, not a failure.
 
 With `--json`, `kind` is `ports.scan`. `data.scope` records what was checked; `scope.ports` is empty with `--all`. Each entry in `data.listeners` has:
 
 | Field | Meaning |
 |---|---|
 | `protocol`, `address`, `port` | The endpoint |
-| `owner_kind` | `process` or `unknown` |
+| `owner_kind` | `process`, `container` or `unknown` |
+| `container` | `id`, `name`, `image` and Compose `project`, or `null` |
 | `uid`, `user` | The socket's user. `user` is empty if the ID has no name |
-| `processes` | `pid`, `parent_pid`, `name`, `executable`, `uid`, `user`, `started_at`. Unreadable text values are empty |
+| `processes` | `pid`, `parent_pid`, `name`, `executable`, `uid`, `user`, `started_at`, `service` (systemd). Unreadable text values are empty |
 | `reason` | Why the owner is unknown: `permission_denied` or `no_visible_process`. Otherwise empty |
+
+`data.published_without_listener` lists the unmatched Docker ports, each with `protocol`, `address`, `port` and `container`.
 
 ### `porthook ports inspect <port>`
 
@@ -58,6 +62,43 @@ Shows every socket and process on one port, including command lines. Accepts `--
 Values that look like passwords, tokens or keys are replaced with `***`. This is a best effort, so check before sharing the output.
 
 With `--json`, `kind` is `ports.inspect`, and each process also has `command`, a list of arguments, when it can be read.
+
+### `porthook ports stop <port>`
+
+Shows the process or container using a port, asks, then stops it and checks the port again.
+
+| Flag | Meaning |
+|---|---|
+| `--pid <n>` | Stop this process, when several use the port |
+| `--container <name>` | Stop this container, by name or start of its ID |
+| `--protocol <p>` | `tcp`, `udp` or `all`. Default `all` |
+| `--timeout <d>` | How long to wait, such as `30s`. Default: the `ports.stop_timeout` setting |
+| `--force` | End it immediately, without letting it clean up |
+| `-y`, `--yes` | Do not ask. Required in scripts and with `--json` |
+
+- **Processes** receive SIGTERM. If one has not exited in time, the command fails with code 6 and leaves it running. Only `--force` kills it.
+- **Containers** are stopped by Docker, which kills them if they have not exited within the timeout. This is Docker's normal behaviour, and the prompt says so.
+- If a port has more than one owner, or the owner is hidden, nothing is stopped. `--yes` does not change that.
+- Porthook refuses to stop the system's first process, Docker itself, and any process that is running the command, such as your terminal.
+- If something takes the port again, for example because systemd restarted a service, the command succeeds with a warning and `port_free` is `false`.
+
+With `--json`, `kind` is `ports.stop` and `data` has `port`, `process` or `container`, `forced`, `port_free`, `remaining` and `published_without_listener`.
+
+### `porthook tui`
+
+Opens the interactive screen. It needs a terminal.
+
+| Key | Action |
+|---|---|
+| Up, Down, `k`, `j` | Move |
+| Enter | Show details; Esc goes back |
+| `s` | Stop, after confirmation |
+| `f` | Force stop, after confirmation |
+| `a` | Switch between common ports and all ports |
+| `r` | Refresh |
+| `q`, Ctrl+C | Quit |
+
+When asked to confirm, only `y` means yes.
 
 ### `porthook completion <shell>`
 
@@ -92,4 +133,7 @@ With `--log-level debug`, stderr also contains log lines, so do not parse it as 
 | 0 | Success | - |
 | 1 | Unexpected failure | `internal` or `unsupported_platform` |
 | 2 | Invalid usage or configuration | `invalid_usage` |
-| 3 | Nothing is listening on the inspected port | `not_found` |
+| 3 | Nothing is on that port, or the chosen process or container is not | `not_found` |
+| 4 | Not permitted, or the owner is hidden | `permission_denied`, `owner_unknown` |
+| 5 | Not confirmed, or refused for safety | `cancelled`, `confirmation_required`, `ambiguous_target`, `protected`, `target_changed` |
+| 6 | The process did not exit in time and is still running | `still_running` |
