@@ -22,6 +22,7 @@ type Options struct {
 	Service     ports.Service
 	CommonPorts []uint16
 	StopTimeout time.Duration
+	Webhooks    Webhooks
 }
 
 // Run shows the interface until the user quits or ctx is cancelled.
@@ -29,7 +30,7 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, o Options) error {
 	// Cancelling on return ends any scan or stop still in progress.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	_, err := tea.NewProgram(newModel(ctx, o), tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out)).Run()
+	_, err := tea.NewProgram(newRoot(ctx, o), tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out)).Run()
 	if errors.Is(err, tea.ErrInterrupted) || errors.Is(err, tea.ErrProgramKilled) && ctx.Err() != nil {
 		return nil
 	}
@@ -68,8 +69,8 @@ type model struct {
 	ctx context.Context // for background commands; ends with Run
 	o   Options
 
-	screen        screen
-	width, height int
+	size
+	screen screen
 
 	scanID   int
 	scanning bool
@@ -85,7 +86,7 @@ type model struct {
 }
 
 func newModel(ctx context.Context, o Options) model {
-	return model{ctx: ctx, o: o, scanID: 1, scanning: true, width: 80, height: 24}
+	return model{ctx: ctx, o: o, scanID: 1, scanning: true, size: size{80, 24}}
 }
 
 func (m model) Init() tea.Cmd { return m.scan() }
@@ -276,62 +277,19 @@ func (m model) View() tea.View {
 	if m.scanning {
 		title += " (scanning...)"
 	}
-	header := []string{m.clip(titleStyle.Render(title)), ""}
-
-	// The footer holds what the user must not miss, so it is never cut.
-	footer := []string{""}
-	if m.screen == screenConfirm {
-		footer = append(footer, m.wrap(dangerStyle.Render(m.question()+" [y/N]"))...)
-	}
-	if m.message != "" {
-		footer = append(footer, m.wrap(m.message)...)
-	}
-	help := "up/down move   enter details   s stop   f force stop   a all/common   r refresh   q quit"
+	p := page{title: title, message: m.message, help: "up/down move   enter details   s stop   f force stop   a all/common   r refresh   tab webhooks   q quit", body: m.listView}
 	switch m.screen {
 	case screenConfirm:
-		help = "y yes   any other key no"
+		p.question, p.help = m.question(), "y yes   any other key no"
+		p.body = func(int) []string { return m.wrapAll(m.targetView()) }
 	case screenStopping:
-		help = "ctrl+c quit"
+		p.help = "ctrl+c quit"
+		p.body = func(int) []string { return m.wrapAll([]string{"Stopping " + output.Clean(m.target.String()) + "..."}) }
 	case screenDetail:
-		help = "esc back   s stop   f force stop   q quit"
+		p.help = "esc back   s stop   f force stop   q quit"
+		p.body = func(int) []string { return m.wrapAll(details(m.rows[m.cursor])) }
 	}
-	footer = append(footer, m.wrap(faintStyle.Render(help))...)
-
-	space := max(1, m.height-len(header)-len(footer))
-	var body []string
-	switch m.screen {
-	case screenConfirm:
-		body = m.wrapAll(m.targetView())
-	case screenStopping:
-		body = m.wrapAll([]string{"Stopping " + output.Clean(m.target.String()) + "..."})
-	case screenDetail:
-		body = m.wrapAll(details(m.rows[m.cursor]))
-	default:
-		body = m.listView(space)
-	}
-	if len(body) > space {
-		body = append(body[:space-1:space-1], "...")
-	}
-
-	v := tea.NewView(strings.Join(slices.Concat(header, body, footer), "\n"))
-	v.AltScreen = true
-	return v
-}
-
-func (m model) clip(s string) string {
-	return lipgloss.NewStyle().MaxWidth(max(1, m.width)).Render(s)
-}
-
-func (m model) wrap(s string) []string {
-	return strings.Split(lipgloss.Wrap(s, max(1, m.width), " "), "\n")
-}
-
-func (m model) wrapAll(lines []string) []string {
-	var out []string
-	for _, l := range lines {
-		out = append(out, m.wrap(l)...)
-	}
-	return out
+	return m.render(p)
 }
 
 // listView fits the list into a number of lines, keeping the cursor visible.

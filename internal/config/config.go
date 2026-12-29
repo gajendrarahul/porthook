@@ -91,6 +91,8 @@ type Config struct {
 	StopTimeout Duration
 	Docker      Bool
 	Webhook     Webhook
+	Replay      Replay
+	Signatures  []SignatureProfile // sorted by name
 }
 
 // file mirrors the YAML document. Pointers distinguish absent values.
@@ -103,7 +105,9 @@ type file struct {
 		StopTimeout *string `yaml:"stop_timeout"`
 		Docker      *bool   `yaml:"docker"`
 	} `yaml:"ports"`
-	Webhook webhookFile `yaml:"webhook"`
+	Webhook    webhookFile              `yaml:"webhook"`
+	Replay     replayFile               `yaml:"replay"`
+	Signatures map[string]signatureFile `yaml:"signatures"`
 }
 
 // Locate finds the configuration file path without reading the file.
@@ -165,6 +169,12 @@ func Load(in Inputs) (Config, error) {
 		cfg.Docker = Bool{*f.Ports.Docker, SourceFile}
 	}
 	if cfg.Webhook, err = resolveWebhook(f.Webhook); err != nil {
+		return Config{}, err
+	}
+	if cfg.Replay, err = resolveReplay(f.Replay); err != nil {
+		return Config{}, err
+	}
+	if cfg.Signatures, err = resolveSignatures(f.Signatures); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil

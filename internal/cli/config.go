@@ -8,6 +8,7 @@ import (
 
 	"github.com/gajendrarahul/porthook/internal/config"
 	"github.com/gajendrarahul/porthook/internal/output"
+	"github.com/gajendrarahul/porthook/internal/webhook"
 )
 
 type configPathResult struct {
@@ -102,6 +103,16 @@ func (a *app) runConfigShow(cmd *cobra.Command, _ []string) error {
 		setting{"webhook.retention.max_requests", orUnlimited(w.MaxRequests.Value, w.MaxRequests.Value), w.MaxRequests.Source},
 		setting{"webhook.retention.max_total_size", orUnlimited(w.MaxTotalSize.Value, config.FormatSize(w.MaxTotalSize.Value)), w.MaxTotalSize.Source},
 	)
+	result.Settings = append(result.Settings,
+		setting{"replay.default_destination", webhook.Redactor{}.Target(cfg.Replay.DefaultDestination.Value), cfg.Replay.DefaultDestination.Source},
+		setting{"replay.allowed_hosts", cfg.Replay.AllowedHosts.Value, cfg.Replay.AllowedHosts.Source},
+		setting{"replay.timeout", cfg.Replay.Timeout.Value.String(), cfg.Replay.Timeout.Source},
+	)
+	for _, p := range cfg.Signatures {
+		result.Settings = append(result.Settings,
+			setting{"signatures." + p.Name + ".scheme", p.Scheme, config.SourceFile},
+			setting{"signatures." + p.Name + ".secret_env", p.SecretEnv, config.SourceFile})
+	}
 	if a.json {
 		return output.JSON(a.env.Stdout, "config.show", result)
 	}
@@ -113,7 +124,7 @@ func (a *app) runConfigShow(cmd *cobra.Command, _ []string) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "File: %s (%s)\n\n", output.Clean(result.File.Path), state)
 	for _, s := range result.Settings {
-		fmt.Fprintf(&b, "%s = %v (%s)\n", s.Key, s.Value, s.Source)
+		fmt.Fprintf(&b, "%s = %s (%s)\n", output.Clean(s.Key), output.Clean(fmt.Sprint(s.Value)), s.Source)
 	}
 	_, err = fmt.Fprint(a.env.Stdout, b.String())
 	return err

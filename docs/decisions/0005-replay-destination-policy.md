@@ -1,6 +1,6 @@
 # 0005: Replay destination policy
 
-Status: proposed
+Status: accepted (implemented in Milestone 5)
 
 ## Context
 
@@ -14,5 +14,5 @@ Allow loopback. Require confirmation or an allowlisted host for private and publ
 
 - Normal local replay has no prompts, including names like `app.test` that resolve to loopback.
 - Reaching a VM, or Windows from WSL2, needs a one-time allowlist entry.
-- `--yes` alone cannot approve a new host in scripts.
+- Scripts must name a new host with `--allow-host`; there is no `--yes`.
 - Users who depend on an HTTP proxy cannot replay through it.

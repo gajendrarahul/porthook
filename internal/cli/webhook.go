@@ -1,41 +1,36 @@
 package cli
 
 import (
-	"bytes"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
-	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 
 	"github.com/gajendrarahul/porthook/internal/buildinfo"
 	"github.com/gajendrarahul/porthook/internal/config"
 	"github.com/gajendrarahul/porthook/internal/output"
+	"github.com/gajendrarahul/porthook/internal/view"
 	"github.com/gajendrarahul/porthook/internal/webhook"
+	"github.com/gajendrarahul/porthook/internal/webhook/signature"
 	"github.com/gajendrarahul/porthook/internal/webhook/store"
 )
-
-// maxShownBody is how much of a body "inspect" prints as text.
-const maxShownBody = 64 << 10
 
 var errUnsafeOutput = errors.New("the body contains bytes that could disturb the terminal; send the output to a file or another program")
 
 func (a *app) webhookCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "webhook",
-		Short: "Capture webhooks locally and look at them",
+		Short: "Capture, inspect and replay webhooks",
 		Args:  noArgs,
 		RunE:  showHelp,
 	}
-	cmd.AddCommand(a.listenCommand(), a.webhookListCommand(), a.webhookInspectCommand(), a.webhookDeleteCommand(), a.webhookPurgeCommand())
+	cmd.AddCommand(a.listenCommand(), a.webhookListCommand(), a.webhookInspectCommand(), a.webhookReplayCommand(), a.webhookHistoryCommand(), a.webhookExportCommand(), a.webhookDeleteCommand(), a.webhookPurgeCommand())
 	return cmd
 }
 
@@ -147,8 +142,8 @@ func (a *app) runWebhookList(cmd *cobra.Command, f listFlags) error {
 	tw := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "ID\tRECEIVED\tMETHOD\tSIZE\tPATH")
 	for _, r := range found {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", r.ID, r.ReceivedAt.Local().Format("2006-01-02 15:04:05"),
-			output.Clean(r.Method), config.FormatSize(r.Size), shorten(output.Clean(redact.Target(r.Target)), 80))
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", r.ID, view.Time(r.ReceivedAt),
+			output.Clean(r.Method), config.FormatSize(r.Size), view.Shorten(output.Clean(redact.Target(r.Target)), 80))
 	}
 	_ = tw.Flush() // a strings.Builder cannot fail
 	if more {
@@ -156,13 +151,6 @@ func (a *app) runWebhookList(cmd *cobra.Command, f listFlags) error {
 	}
 	_, err = fmt.Fprint(a.env.Stdout, b.String())
 	return err
-}
-
-func shorten(s string, limit int) string {
-	if r := []rune(s); len(r) > limit {
-		return string(r[:limit-3]) + "..."
-	}
-	return s
 }
 
 // oneID checks the argument of commands that take a request ID.
@@ -211,14 +199,19 @@ func (a *app) webhookInspectCommand() *cobra.Command {
 				_, err := a.env.Stdout.Write(r.Body)
 				return err
 			}
+			// Check the signature before hiding it.
+			var check *signature.Check
+			if c, ok := signature.Inspect(r.Header, r.Body, a.profiles(cfg)); ok {
+				check = &c
+			}
 			if !showSecrets {
 				redact := webhook.NewRedactor(cfg.Webhook.RedactHeaders.Value)
 				r.Header, r.Target = redact.Header(r.Header), redact.Target(r.Target)
 			}
 			if a.json {
-				return output.JSON(a.env.Stdout, "webhook.inspect", toRequestJSON(r, !showSecrets))
+				return output.JSON(a.env.Stdout, "webhook.inspect", webhookInspectResult{toRequestJSON(r, !showSecrets), toSignatureJSON(check, time.Now())})
 			}
-			_, err = fmt.Fprint(a.env.Stdout, requestText(r))
+			_, err = fmt.Fprintln(a.env.Stdout, strings.Join(view.Request(r, check, time.Now()), "\n"))
 			return err
 		},
 	}
@@ -237,6 +230,34 @@ type requestJSON struct {
 	Body           bodyJSON            `json:"body"`
 }
 
+type webhookInspectResult struct {
+	requestJSON
+	Signature *signatureJSON `json:"signature"`
+}
+
+type signatureJSON struct {
+	Scheme   signature.Scheme `json:"scheme"`
+	Status   signature.Status `json:"status"`
+	Expired  bool             `json:"expired"`
+	Profile  *string          `json:"profile"`
+	SignedAt *string          `json:"signed_at"`
+}
+
+func toSignatureJSON(c *signature.Check, now time.Time) *signatureJSON {
+	if c == nil {
+		return nil
+	}
+	out := &signatureJSON{Scheme: c.Scheme, Status: c.Status, Expired: c.Expired(now)}
+	if c.Profile != "" {
+		out.Profile = &c.Profile
+	}
+	if !c.SignedAt.IsZero() {
+		at := c.SignedAt.UTC().Format(time.RFC3339)
+		out.SignedAt = &at
+	}
+	return out
+}
+
 type bodyJSON struct {
 	Encoding string `json:"encoding"`
 	Data     string `json:"data"`
@@ -251,45 +272,6 @@ func toRequestJSON(r webhook.Request, redacted bool) requestJSON {
 		summaryJSON: toSummaryJSON(r.Summary, r.Target), Proto: r.Proto, RemoteAddr: r.RemoteAddr, Headers: r.Header,
 		DroppedHeaders: dropped, Redacted: redacted, Body: bodyJSON{"base64", base64.StdEncoding.EncodeToString(r.Body)},
 	}
-}
-
-func requestText(r webhook.Request) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "%s %s\n\n", output.Clean(r.Method), output.Clean(r.Target))
-	line := func(label, value string) { fmt.Fprintf(&b, "  %-10s%s\n", label, output.Clean(value)) }
-	line("ID", r.ID)
-	line("Received", r.ReceivedAt.Local().Format("2006-01-02 15:04:05.000 MST"))
-	line("From", r.RemoteAddr)
-	line("Host", r.Host)
-
-	b.WriteString("\nHeaders\n")
-	for _, name := range slices.Sorted(maps.Keys(r.Header)) {
-		for _, v := range r.Header[name] {
-			fmt.Fprintf(&b, "  %s: %s\n", output.Clean(name), output.Clean(v))
-		}
-	}
-	for _, name := range r.DroppedHeaders {
-		fmt.Fprintf(&b, "  %s: (not stored)\n", output.Clean(name))
-	}
-	fmt.Fprintf(&b, "\nBody (%s)\n%s\n", config.FormatSize(r.Size), bodyText(r.Body))
-	return b.String()
-}
-
-func bodyText(body []byte) string {
-	if len(body) == 0 {
-		return "  (empty)"
-	}
-	if !utf8.Valid(body) || bytes.IndexByte(body, 0) >= 0 {
-		return "  (binary or compressed; use --raw and send the output to a file)"
-	}
-	var pretty bytes.Buffer
-	if json.Indent(&pretty, body, "", "  ") == nil {
-		body = pretty.Bytes()
-	}
-	if len(body) > maxShownBody {
-		return output.CleanLines(strings.ToValidUTF8(string(body[:maxShownBody]), "")) + "\n(cut here; use --raw for the whole body)"
-	}
-	return output.CleanLines(strings.TrimSuffix(string(body), "\n"))
 }
 
 func (a *app) webhookDeleteCommand() *cobra.Command {

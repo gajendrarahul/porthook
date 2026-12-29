@@ -2,8 +2,6 @@
 
 Porthook works with no configuration file.
 
-**Available now:** everything under `log`, `ports` and `webhook`. The other settings below are planned, and are rejected as unknown keys until the milestone that adds them.
-
 ## Precedence
 
 Command-line flags, then `PORTHOOK_*` environment variables, then the config file, then defaults.
@@ -69,5 +67,6 @@ Milestone 1 supports `PORTHOOK_CONFIG` and `PORTHOOK_LOG_LEVEL`. Others are adde
 - A missing default file is fine. A missing `--config` file is an error.
 - Sizes use `B`, `KiB`, `MiB`, `GiB`, `KB`, `MB` or `GB`. Ages use `m`, `h` or `d`, such as `7d`.
 - Webhook secrets are referenced by variable name. A literal `secret:` key is rejected.
+- A profile whose variable is not set cannot sign, and is skipped when signatures are checked.
 - `retention` limits of `0` are rejected; use `unlimited` to disable one deliberately.
 - `porthook config show` prints effective values and their sources.

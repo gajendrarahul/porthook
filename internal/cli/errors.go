@@ -5,10 +5,11 @@ import (
 
 	"github.com/gajendrarahul/porthook/internal/ports"
 	"github.com/gajendrarahul/porthook/internal/webhook"
+	"github.com/gajendrarahul/porthook/internal/webhook/replay"
 )
 
-// Exit codes are part of the documented CLI contract. Codes for later
-// milestones are listed in docs/TDD.md and added when a command returns them.
+// Exit codes are part of the documented CLI contract. They are
+// listed in docs/CLI_REFERENCE.md.
 const (
 	exitOK           = 0
 	exitFailure      = 1
@@ -16,7 +17,8 @@ const (
 	exitMissing      = 3
 	exitPermission   = 4
 	exitRefused      = 5
-	exitStillRunning = 6
+	exitStillRunning = 6 // or timed out
+	exitNotAccepted  = 7
 )
 
 var (
@@ -60,6 +62,16 @@ func classify(err error) (exit int, code string) {
 		return exitRefused, "remote_not_allowed"
 	case errors.Is(err, errUnsafeOutput):
 		return exitRefused, "unsafe_output"
+	case errors.Is(err, replay.ErrDestination):
+		return exitUsage, "invalid_usage"
+	case errors.Is(err, replay.ErrBlocked):
+		return exitRefused, "destination_blocked"
+	case errors.Is(err, replay.ErrNotApproved):
+		return exitRefused, "destination_not_approved"
+	case errors.Is(err, replay.ErrTimeout):
+		return exitStillRunning, "timed_out"
+	case errors.Is(err, errNotAccepted):
+		return exitNotAccepted, "not_accepted"
 	case errors.Is(err, ports.ErrProtected):
 		return exitRefused, "protected"
 	case errors.Is(err, ports.ErrTargetChanged):

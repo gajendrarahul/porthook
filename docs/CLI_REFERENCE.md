@@ -96,7 +96,15 @@ Opens the interactive screen. It needs a terminal.
 | `f` | Force stop, after confirmation |
 | `a` | Switch between common ports and all ports |
 | `r` | Refresh |
+| Tab | Switch between ports and webhooks |
 | `q`, Ctrl+C | Quit |
+
+On the webhook tab, the list updates by itself, and:
+
+| Key | Action |
+|---|---|
+| `p` | Replay to `replay.default_destination`, after confirmation |
+| `s` | The same, with a new signature. Needs exactly one matching profile whose secret is set |
 
 When asked to confirm, only `y` means yes.
 
@@ -143,6 +151,44 @@ Credentials in headers and query parameters appear as `[redacted]`. **Bodies are
 
 Header names appear in their standard form (`X-Github-Event`), and the order of different headers is not kept.
 
+`data.signature` is `null` if there is none. Otherwise it has `scheme`, `status` (`valid`, `invalid` or `unverified`), `expired`, `profile` and `signed_at`. A signature is checked against the profiles in the `signatures` setting whose environment variable is set.
+
+### `porthook webhook replay <id>`
+
+Sends a captured request again and shows the response. The capture never changes.
+
+| Flag | Meaning |
+|---|---|
+| `--to <url>` | Destination. Default: the `replay.default_destination` setting |
+| `--header 'Name: value'` | Set a header, replacing the captured one. Repeatable. Other users may see command lines, so avoid secrets here |
+| `--remove-header <name>` | Leave out a header. Repeatable |
+| `--resign <profile>` | Replace the signature, using a profile from the `signatures` setting |
+| `--allow-host <host>` | Approve a host that is not your own machine. Repeatable |
+| `--send-credentials` | Send credential headers to other machines too |
+| `--timeout <duration>` | How long to wait. Default: the `replay.timeout` setting |
+
+- A URL without a path gets the captured path and query. A URL with a path is used as it is, plus the captured query if it has none.
+- Your own machine needs no approval. Other machines need an answer on the terminal, `--allow-host`, or the `replay.allowed_hosts` setting. There is no `--yes`. Some addresses are [always blocked](SECURITY.md#replay-destinations).
+- Redirects are not followed, and proxy settings are ignored.
+- Stripe signatures expire after five minutes, so an older request usually needs `--resign`.
+
+With `--json`, `kind` is `webhook.replay`. `data` has `id`, `request_id`, `started_at`, `duration_ms`, `url`, `signature` (`original`, `resigned`, `overridden` or `none`), `overridden_headers`, `status`, `error`, `headers`, `body` and `body_truncated`. The first 64 KiB of a response are kept.
+
+### `porthook webhook history <id>`
+
+Shows the last 100 replays of a request. They are deleted with it. With `--json`, `kind` is `webhook.history`, and each of `data.attempts` has the fields above. `status` is `null` if there was no response.
+
+### `porthook webhook export <id>`
+
+| Flag | Meaning |
+|---|---|
+| `--format curl\|json` | Default `curl`. The command is for POSIX shells |
+| `--to <url>` | URL for the command. Default: `replay.default_destination`, or else the local listener |
+| `--output <file>` | Write a new private file instead. Existing files are never replaced |
+| `--include-secrets` | Keep credentials and signatures |
+
+A binary or very long body does not fit in a command, so it needs `--output`, which also writes `<file>.body`. **Bodies are not checked for secrets.** `--json` is the same as `--format json`; its `kind` is `webhook.export`.
+
 ### `porthook webhook delete <id>...` and `porthook webhook purge`
 
 `delete` removes the named requests. `purge` needs `--older-than <age>` or `--all`. Both ask first unless you add `--yes`. With `--json`, `data.deleted` is the number removed.
@@ -182,5 +228,6 @@ With `--log-level debug`, stderr also contains log lines, so do not parse it as 
 | 2 | Invalid usage or configuration | `invalid_usage` |
 | 3 | Nothing is on that port, the chosen process or container is not, or no request has that ID | `not_found` |
 | 4 | Not permitted, or the owner is hidden | `permission_denied`, `owner_unknown` |
-| 5 | Not confirmed, or refused for safety | `cancelled`, `confirmation_required`, `ambiguous_target`, `protected`, `target_changed`, `ambiguous_id`, `remote_not_allowed`, `unsafe_output` |
-| 6 | The process did not exit in time and is still running | `still_running` |
+| 5 | Not confirmed, or refused for safety | `cancelled`, `confirmation_required`, `ambiguous_target`, `protected`, `target_changed`, `ambiguous_id`, `remote_not_allowed`, `unsafe_output`, `destination_not_approved`, `destination_blocked` |
+| 6 | The process did not exit in time and is still running, or a replay was not answered in time | `still_running`, `timed_out` |
+| 7 | A replay was answered with a status other than 2xx. The result is still printed | `not_accepted` |

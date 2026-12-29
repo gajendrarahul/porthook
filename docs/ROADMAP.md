@@ -57,7 +57,7 @@ A Linux-only `v0.1` pre-release is recommended here to get early feedback.
 
 ## Milestone 4: Webhook catcher
 
-Status: in review.
+Status: complete.
 
 Build order: store and migrations, capture handler, listener lifecycle, list/inspect, delete/purge, retention.
 
@@ -70,6 +70,8 @@ Accepted when:
 - Files have the required permissions, and a non-loopback bind needs `--allow-remote`.
 
 ## Milestone 5: Webhook replayer
+
+Status: in review.
 
 Build order: destination policy, replay engine, history, headers, signatures, export, webhook TUI.
 
