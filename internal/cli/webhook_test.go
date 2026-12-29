@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gajendrarahul/porthook/internal/ports"
 	"github.com/gajendrarahul/porthook/internal/view"
 	"github.com/gajendrarahul/porthook/internal/webhook"
 	"github.com/gajendrarahul/porthook/internal/webhook/store"
@@ -25,6 +26,7 @@ const helperEnv = "PORTHOOK_TEST_LISTEN"
 
 // TestMain lets the test binary act as a listener that tests can kill.
 func TestMain(m *testing.M) {
+	ports.ElevatedHow = "with sudo" // expected output is the same on every system
 	dir := os.Getenv(helperEnv)
 	if dir == "" {
 		os.Exit(m.Run())
