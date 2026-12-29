@@ -58,7 +58,7 @@ Classification uses the resolved address, after unwrapping IPv4-mapped IPv6. Eve
 
 ## Sensitive data
 
-Redacted in output and exports: `Authorization`, `Cookie`, `Set-Cookie`, `Proxy-Authorization`, common API-key and token headers, signature headers, and names the user configures. Bodies are not automatically redacted, because partial redaction would give false confidence. Exports warn about this.
+Redacted in output and exports: `Authorization`, `Cookie`, `Set-Cookie`, `Proxy-Authorization`, common API-key and token headers, signature headers, and names the user configures. Query parameters with names such as `token` or `key` are redacted too. Bodies are not automatically redacted, because partial redaction would give false confidence. Exports warn about this.
 
 `Cookie` and `Proxy-Authorization` are not stored by default. The capture records which headers were dropped. See [ADR 0006](decisions/0006-captured-secrets.md).
 

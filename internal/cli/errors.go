@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/gajendrarahul/porthook/internal/ports"
+	"github.com/gajendrarahul/porthook/internal/webhook"
 )
 
 // Exit codes are part of the documented CLI contract. Codes for later
@@ -19,8 +20,8 @@ const (
 )
 
 var (
-	errNotConfirmed      = errors.New("cancelled; nothing was stopped")
-	errNeedsConfirmation = errors.New("confirmation is required; check the target with \"ports inspect\", then add --yes")
+	errNotConfirmed      = errors.New("cancelled; nothing was changed")
+	errNeedsConfirmation = errors.New("confirmation is required; add --yes if you are sure")
 )
 
 // notFoundError means that the thing the user named does not exist.
@@ -45,7 +46,7 @@ func classify(err error) (exit int, code string) {
 		return exitUsage, "invalid_usage"
 	case errors.As(err, &missing):
 		return exitMissing, "not_found"
-	case errors.Is(err, ports.ErrNotFound):
+	case errors.Is(err, ports.ErrNotFound), errors.Is(err, webhook.ErrNotFound):
 		return exitMissing, "not_found"
 	case errors.Is(err, ports.ErrPermission):
 		return exitPermission, "permission_denied"
@@ -53,6 +54,12 @@ func classify(err error) (exit int, code string) {
 		return exitPermission, "owner_unknown"
 	case errors.Is(err, ports.ErrAmbiguous):
 		return exitRefused, "ambiguous_target"
+	case errors.Is(err, webhook.ErrAmbiguous):
+		return exitRefused, "ambiguous_id"
+	case errors.Is(err, errRemoteBind):
+		return exitRefused, "remote_not_allowed"
+	case errors.Is(err, errUnsafeOutput):
+		return exitRefused, "unsafe_output"
 	case errors.Is(err, ports.ErrProtected):
 		return exitRefused, "protected"
 	case errors.Is(err, ports.ErrTargetChanged):

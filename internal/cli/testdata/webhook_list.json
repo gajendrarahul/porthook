@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "kind": "webhook.list",
+  "data": {
+    "requests": [
+      {
+        "id": "stripe234567",
+        "received_at": "2026-01-02T03:04:05Z",
+        "method": "POST",
+        "host": "localhost:4780",
+        "target": "/stripe?token=[redacted]&a=1",
+        "content_type": "application/json",
+        "size": 35
+      }
+    ],
+    "more": false
+  },
+  "warnings": []
+}

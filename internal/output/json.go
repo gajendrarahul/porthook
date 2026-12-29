@@ -35,19 +35,24 @@ func JSON(w io.Writer, kind string, data any, warnings ...string) error {
 	if warnings == nil {
 		warnings = []string{} // encode as [] rather than null
 	}
-	return write(w, envelope{SchemaVersion, kind, data, warnings})
+	return write(w, envelope{SchemaVersion, kind, data, warnings}, "  ")
+}
+
+// JSONLine writes a result on a single line, for streams of results.
+func JSONLine(w io.Writer, kind string, data any) error {
+	return write(w, envelope{SchemaVersion, kind, data, []string{}}, "")
 }
 
 // JSONError writes a failure.
 func JSONError(w io.Writer, code, message string) error {
-	return write(w, errorEnvelope{SchemaVersion, errorBody{code, message}})
+	return write(w, errorEnvelope{SchemaVersion, errorBody{code, message}}, "  ")
 }
 
-func write(w io.Writer, v any) error {
+func write(w io.Writer, v any, indent string) error {
 	var encoded, safe bytes.Buffer
 	enc := json.NewEncoder(&encoded)
 	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
+	enc.SetIndent("", indent)
 	if err := enc.Encode(v); err != nil {
 		return err
 	}

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "kind": "webhook.inspect",
+  "data": {
+    "id": "stripe234567",
+    "received_at": "2026-01-02T03:04:05Z",
+    "method": "POST",
+    "host": "localhost:4780",
+    "target": "/stripe?token=[redacted]&a=1",
+    "content_type": "application/json",
+    "size": 35,
+    "proto": "HTTP/1.1",
+    "remote_addr": "127.0.0.1:5",
+    "headers": {
+      "Content-Type": [
+        "application/json"
+      ],
+      "Stripe-Signature": [
+        "[redacted]"
+      ],
+      "X-Evil": [
+        "\u001b[2J"
+      ]
+    },
+    "dropped_headers": [
+      "Cookie"
+    ],
+    "redacted": true,
+    "body": {
+      "encoding": "base64",
+      "data": "eyJpZCI6ImV2dF8xIiwibiI6MS4wLCJub3RlIjoi4oCuIn0="
+    }
+  },
+  "warnings": []
+}
