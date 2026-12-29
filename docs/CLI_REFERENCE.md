@@ -76,7 +76,7 @@ Shows the process or container using a port, asks, then stops it and checks the 
 | `--force` | End it immediately, without letting it clean up |
 | `-y`, `--yes` | Do not ask. Required in scripts and with `--json` |
 
-- **Processes** receive SIGTERM. If one has not exited in time, the command fails with code 6 and leaves it running. Only `--force` kills it.
+- **Processes** receive SIGTERM. If one has not exited in time, the command fails with code 6 and leaves it running. Only `--force` kills it. Windows cannot ask a process to exit, so there `--force` is required; without it, the command stops nothing and fails with `force_required`.
 - **Containers** are stopped by Docker, which kills them if they have not exited within the timeout. This is Docker's normal behaviour, and the prompt says so.
 - If a port has more than one owner, or the owner is hidden, nothing is stopped. `--yes` does not change that.
 - Porthook refuses to stop the system's first process, Docker itself, and any process that is running the command, such as your terminal.
