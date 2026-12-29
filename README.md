@@ -2,7 +2,7 @@
 
 **Your local development command center.**
 
-> **Status: early development.** Only the foundation exists: `version`, `config` and shell completion. Port and webhook commands are not implemented yet.
+> **Status: early development.** On Linux, `porthook ports` shows what is using your ports. Stopping processes, Docker support, the TUI and webhooks are not implemented yet.
 
 Porthook is an open-source, local-first CLI/TUI, written in Go, for two everyday development problems:
 
@@ -22,13 +22,31 @@ make build
 ./bin/porthook version
 ```
 
+## Usage
+
+```console
+$ porthook ports
+PORT  PROTO  ADDRESS    PID   PROCESS    USER
+3306  tcp    127.0.0.1  -     (unknown)  mysql
+8000  tcp    127.0.0.1  2594  node       me
+
+Nothing listening on: 80, 443, 5432, 6379, 8080, 9000
+```
+
+```bash
+porthook ports scan --port 3000 --port 5173   # check specific ports
+porthook ports scan --all                     # check every port
+porthook ports inspect 8000                   # full detail for one port
+porthook ports --json                         # for scripts
+```
+
+Processes of other users are hidden unless you run Porthook with `sudo`.
+
 ## Planned usage
 
 These commands do not work yet.
 
 ```bash
-porthook ports                          # who is using common dev ports?
-porthook ports inspect 3306             # full detail for one port
 porthook ports stop 3306                # show the owner, ask, stop gracefully
 
 porthook webhook listen                 # capture on 127.0.0.1:4780

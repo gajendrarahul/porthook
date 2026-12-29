@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "kind": "ports.inspect",
+  "data": {
+    "port": 8000,
+    "listeners": [
+      {
+        "protocol": "tcp",
+        "address": "::",
+        "port": 8000,
+        "owner_kind": "process",
+        "uid": 1000,
+        "user": "me",
+        "processes": [
+          {
+            "pid": 50,
+            "parent_pid": 1,
+            "name": "node",
+            "executable": "/usr/bin/node",
+            "uid": 1000,
+            "user": "me",
+            "started_at": "2026-01-02T03:04:05Z",
+            "command": [
+              "node",
+              "app.js",
+              "--api-key=***"
+            ]
+          },
+          {
+            "pid": 51,
+            "parent_pid": 50,
+            "name": "node",
+            "executable": "",
+            "uid": 1000,
+            "user": "me",
+            "started_at": ""
+          }
+        ],
+        "reason": ""
+      }
+    ]
+  },
+  "warnings": []
+}

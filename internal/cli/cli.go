@@ -14,6 +14,7 @@ import (
 	"github.com/gajendrarahul/porthook/internal/buildinfo"
 	"github.com/gajendrarahul/porthook/internal/config"
 	"github.com/gajendrarahul/porthook/internal/output"
+	"github.com/gajendrarahul/porthook/internal/ports"
 )
 
 // Env is the process environment, passed in so that tests can replace it.
@@ -22,6 +23,7 @@ type Env struct {
 	LookupEnv      func(string) (string, bool)
 	UserConfigDir  func() (string, error)
 	Build          buildinfo.Info
+	Ports          ports.Inspector
 }
 
 // app carries state shared by the commands of one invocation.
@@ -48,7 +50,7 @@ func Run(ctx context.Context, args []string, env Env) int {
 	if a.json || slices.Contains(args, "--json") {
 		_ = output.JSONError(env.Stderr, code, err.Error())
 	} else {
-		_, _ = fmt.Fprintf(env.Stderr, "Error: %v\n", err)
+		_, _ = fmt.Fprintf(env.Stderr, "Error: %s\n", output.Clean(err.Error()))
 	}
 	return exit
 }
@@ -57,7 +59,7 @@ func (a *app) rootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:           buildinfo.Name,
 		Short:         "Your local development command center",
-		Long:          "Porthook helps you resolve local port conflicts and work with webhooks.\n\nThis is an early development build: port and webhook commands are not available yet.",
+		Long:          "Porthook helps you resolve local port conflicts and work with webhooks.\n\nThis is an early development build: webhook commands are not available yet.",
 		Args:          noArgs,
 		RunE:          showHelp,
 		SilenceErrors: true,
@@ -73,7 +75,7 @@ func (a *app) rootCommand() *cobra.Command {
 	flags.BoolVar(&a.json, "json", false, "write results as JSON")
 	flags.StringVar(&a.logLevel, "log-level", "", "debug, info, warn or error (default warn)")
 
-	root.AddCommand(a.versionCommand(), a.configCommand())
+	root.AddCommand(a.versionCommand(), a.configCommand(), a.portsCommand())
 	addCompletion(root)
 	return root
 }

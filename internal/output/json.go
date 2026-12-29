@@ -2,8 +2,11 @@
 package output
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
+	"unicode/utf16"
 )
 
 // SchemaVersion changes when a JSON field is removed or changes meaning.
@@ -41,8 +44,24 @@ func JSONError(w io.Writer, code, message string) error {
 }
 
 func write(w io.Writer, v any) error {
-	enc := json.NewEncoder(w)
+	var encoded, safe bytes.Buffer
+	enc := json.NewEncoder(&encoded)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
-	return enc.Encode(v)
+	if err := enc.Encode(v); err != nil {
+		return err
+	}
+	// The encoder leaves some invisible characters as they are. Outside ASCII
+	// they can only be inside strings, so escaping them keeps the same value.
+	for _, r := range encoded.String() {
+		if r < 0x80 || !unsafe(r) {
+			safe.WriteRune(r)
+			continue
+		}
+		for _, unit := range utf16.AppendRune(nil, r) {
+			fmt.Fprintf(&safe, `\u%04x`, unit)
+		}
+	}
+	_, err := w.Write(safe.Bytes())
+	return err
 }

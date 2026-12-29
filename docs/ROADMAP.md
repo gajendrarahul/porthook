@@ -4,7 +4,7 @@ Status: draft for approval. Each milestone starts only after the previous one is
 
 ## Milestone 1: Foundation
 
-Status: in review.
+Status: complete.
 
 Task breakdown:
 
@@ -27,6 +27,8 @@ Accepted when:
 
 ## Milestone 2: Port inspector (Linux)
 
+Status: in review.
+
 Build order: `/proc` parsers, process lookup, `ports` service, text output, JSON output, untrusted-text sanitising.
 
 Accepted when:
@@ -35,7 +37,7 @@ Accepted when:
 - Another user's socket is shown with its user and a permission explanation, not hidden.
 - Shared sockets list every holder.
 - Escape sequences in process names are neutralised.
-- The scan-time target is measured and recorded.
+- The scan-time target is measured and recorded. Result on 2026-12-29 (WSL2, unprivileged, 500 processes, 30 runs): median 11 ms, maximum 28 ms, including startup. The target is 200 ms.
 
 ## Milestone 3: Port resolver
 

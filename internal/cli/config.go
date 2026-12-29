@@ -27,7 +27,7 @@ type configFile struct {
 
 type setting struct {
 	Key    string        `json:"key"`
-	Value  string        `json:"value"`
+	Value  any           `json:"value"`
 	Source config.Source `json:"source"`
 }
 
@@ -76,6 +76,7 @@ func (a *app) runConfigShow(cmd *cobra.Command, _ []string) error {
 		File: configFile{cfg.Location.Path, cfg.FileLoaded},
 		Settings: []setting{
 			{"log.level", strings.ToLower(cfg.LogLevel.Level.String()), cfg.LogLevel.Source},
+			{"ports.common", cfg.CommonPorts.Ports, cfg.CommonPorts.Source},
 		},
 	}
 	if a.json {
@@ -87,9 +88,9 @@ func (a *app) runConfigShow(cmd *cobra.Command, _ []string) error {
 		state = "not found, using defaults"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "File: %s (%s)\n\n", result.File.Path, state)
+	fmt.Fprintf(&b, "File: %s (%s)\n\n", output.Clean(result.File.Path), state)
 	for _, s := range result.Settings {
-		fmt.Fprintf(&b, "%s = %s (%s)\n", s.Key, s.Value, s.Source)
+		fmt.Fprintf(&b, "%s = %v (%s)\n", s.Key, s.Value, s.Source)
 	}
 	_, err = fmt.Fprint(a.env.Stdout, b.String())
 	return err

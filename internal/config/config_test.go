@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -68,6 +69,18 @@ func TestLogLevelPrecedence(t *testing.T) {
 	}
 }
 
+func TestCommonPorts(t *testing.T) {
+	cfg, err := Load(inputs(t, nil, nil))
+	if err != nil || cfg.CommonPorts.Source != SourceDefault || !slices.Equal(cfg.CommonPorts.Ports, defaultCommonPorts) {
+		t.Errorf("default: got %+v, %v", cfg.CommonPorts, err)
+	}
+	contents := "ports:\n  common: [8080, 3000, 8080]\n"
+	cfg, err = Load(inputs(t, &contents, nil))
+	if err != nil || cfg.CommonPorts.Source != SourceFile || !slices.Equal(cfg.CommonPorts.Ports, []uint16{3000, 8080}) {
+		t.Errorf("file: got %+v, %v", cfg.CommonPorts, err)
+	}
+}
+
 func TestLocatePrecedence(t *testing.T) {
 	env := map[string]string{EnvConfig: "env.yaml"}
 
@@ -120,6 +133,9 @@ func TestLoadRejects(t *testing.T) {
 		{"unknown key", "log:\n  levle: info\n", []string{"config.yaml", "line 2", `unknown key "levle"`}},
 		{"unknown section", "prots: {}\n", []string{"line 1", `unknown key "prots"`}},
 		{"bad level", "log:\n  level: loud\n", []string{"log.level", `"loud"`, "debug, info, warn or error"}},
+		{"port out of range", "ports:\n  common: [80, 70000]\n", []string{"ports.common", "70000"}},
+		{"no ports", "ports:\n  common: []\n", []string{"ports.common"}},
+		{"port not a number", "ports:\n  common: [http]\n", []string{"line 2"}},
 		{"wrong type", "log: [1]\n", []string{"line 1"}},
 		{"duplicate key", "log:\n  level: info\n  level: warn\n", []string{"line 3"}},
 		{"bad syntax", "log: [\n", []string{"config.yaml"}},

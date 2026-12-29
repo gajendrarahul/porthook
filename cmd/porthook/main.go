@@ -10,6 +10,7 @@ import (
 
 	"github.com/gajendrarahul/porthook/internal/buildinfo"
 	"github.com/gajendrarahul/porthook/internal/cli"
+	"github.com/gajendrarahul/porthook/internal/ports/osproc"
 )
 
 func main() {
@@ -29,5 +30,6 @@ func run() int {
 		LookupEnv:     os.LookupEnv,
 		UserConfigDir: os.UserConfigDir,
 		Build:         buildinfo.Read(),
+		Ports:         osproc.New(),
 	})
 }
