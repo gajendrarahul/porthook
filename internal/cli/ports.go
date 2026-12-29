@@ -16,7 +16,7 @@ import (
 	"github.com/gajendrarahul/porthook/internal/ports"
 )
 
-const hiddenOwnerHint = "Some owners are hidden because their processes belong to other users. Running with sudo may show them."
+var hiddenOwnerHint = "Some owners are hidden because their processes belong to other users. Running " + ports.ElevatedHow + " may show them."
 
 type scanFlags struct {
 	ports    []int
@@ -323,7 +323,10 @@ func reasonText(r ports.Reason) string {
 }
 
 func userText(name string, uid uint32) string {
-	if name == "" {
+	switch {
+	case name == "" && uid == ports.NoUID:
+		return "(unknown)"
+	case name == "":
 		return fmt.Sprintf("uid %d", uid)
 	}
 	return output.Clean(name)
@@ -368,7 +371,7 @@ type listenerJSON struct {
 	Address   string          `json:"address"`
 	Port      uint16          `json:"port"`
 	OwnerKind ports.OwnerKind `json:"owner_kind"`
-	UID       uint32          `json:"uid"`
+	UID       *uint32         `json:"uid"`
 	User      string          `json:"user"`
 	Processes []processJSON   `json:"processes"`
 	Container *containerJSON  `json:"container"`
@@ -380,7 +383,7 @@ type processJSON struct {
 	ParentPID  int      `json:"parent_pid"`
 	Name       string   `json:"name"`
 	Executable string   `json:"executable"`
-	UID        uint32   `json:"uid"`
+	UID        *uint32  `json:"uid"`
 	User       string   `json:"user"`
 	StartedAt  string   `json:"started_at"`
 	Service    string   `json:"service"`
@@ -392,7 +395,7 @@ func listenersJSON(found []ports.Listener, withCommand bool) []listenerJSON {
 	for _, l := range found {
 		j := listenerJSON{
 			Protocol: l.Protocol, Address: l.Address.String(), Port: l.Port, OwnerKind: l.Owner(),
-			UID: l.UID, User: l.User, Processes: []processJSON{}, Container: toContainerJSON(l.Container), Reason: l.Reason,
+			UID: toUID(l.UID), User: l.User, Processes: []processJSON{}, Container: toContainerJSON(l.Container), Reason: l.Reason,
 		}
 		for _, p := range l.Processes {
 			j.Processes = append(j.Processes, toProcessJSON(p, withCommand))
@@ -402,9 +405,16 @@ func listenersJSON(found []ports.Listener, withCommand bool) []listenerJSON {
 	return out
 }
 
+func toUID(uid uint32) *uint32 {
+	if uid == ports.NoUID {
+		return nil
+	}
+	return &uid
+}
+
 func toProcessJSON(p ports.Process, withCommand bool) processJSON {
 	out := processJSON{
-		PID: p.PID, ParentPID: p.ParentPID, Name: p.Name, Executable: p.Executable, UID: p.UID, User: p.User, Service: p.Service,
+		PID: p.PID, ParentPID: p.ParentPID, Name: p.Name, Executable: p.Executable, UID: toUID(p.UID), User: p.User, Service: p.Service,
 	}
 	if !p.StartedAt.IsZero() {
 		out.StartedAt = p.StartedAt.UTC().Format(time.RFC3339)

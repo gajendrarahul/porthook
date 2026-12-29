@@ -18,7 +18,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 )
@@ -31,8 +30,10 @@ var (
 	ErrEndpoint   = errors.New("only local Docker sockets are supported")
 )
 
+// windowsRefused is WSAECONNREFUSED, which package syscall does not translate.
+const windowsRefused = syscall.Errno(10061)
+
 const (
-	defaultSocket   = "/var/run/docker.sock"
 	maxResponseSize = 16 << 20
 	// stopGrace is how long to wait for Docker's answer beyond the time it
 	// gives the container.
@@ -114,7 +115,7 @@ func (c *Client) connect(ctx context.Context) (*connection, error) {
 	}
 	conn := &connection{http: &http.Client{Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+			return dial(ctx, socket)
 		},
 	}}}
 	resp, err := conn.send(ctx, http.MethodGet, "/_ping")
@@ -125,7 +126,7 @@ func (c *Client) connect(ctx context.Context) (*connection, error) {
 			return nil, fmt.Errorf("%w: %s does not exist", ErrNotRunning, socket)
 		case errors.Is(err, fs.ErrNotExist):
 			return nil, ErrNotFound
-		case errors.Is(err, syscall.ECONNREFUSED):
+		case errors.Is(err, syscall.ECONNREFUSED), errors.Is(err, windowsRefused):
 			return nil, ErrNotRunning
 		case errors.Is(err, fs.ErrPermission):
 			return nil, ErrPermission
@@ -182,7 +183,7 @@ func drain(resp *http.Response) {
 // default. explicit reports whether the user configured it.
 func (c *Client) socket() (path string, explicit bool, err error) {
 	if host, _ := c.lookupEnv("DOCKER_HOST"); host != "" {
-		path, err = unixPath(host)
+		path, err = endpointPath(host)
 		return path, true, err
 	}
 	dir, _ := c.lookupEnv("DOCKER_CONFIG")
@@ -212,13 +213,13 @@ func (c *Client) socket() (path string, explicit bool, err error) {
 	if err := readJSON(filepath.Join(dir, "contexts", "meta", hex.EncodeToString(sum[:]), "meta.json"), &meta); err != nil {
 		return "", true, fmt.Errorf("read docker context %q: %w", name, err)
 	}
-	path, err = unixPath(meta.Endpoints["docker"].Host)
+	path, err = endpointPath(meta.Endpoints["docker"].Host)
 	return path, true, err
 }
 
-func unixPath(host string) (string, error) {
-	path, ok := strings.CutPrefix(host, "unix://")
-	if !ok || path == "" {
+func endpointPath(host string) (string, error) {
+	path, ok := localPath(host)
+	if !ok {
 		// The address may contain a password, so it is not repeated.
 		return "", ErrEndpoint
 	}

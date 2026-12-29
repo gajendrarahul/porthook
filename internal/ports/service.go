@@ -20,6 +20,8 @@ var (
 	ErrProtected     = errors.New("refusing to stop a protected process")
 	ErrTargetChanged = errors.New("it is no longer running or no longer uses this port")
 	ErrStillRunning  = errors.New("still running")
+	// ErrForceOnly means that this system cannot ask a process to exit.
+	ErrForceOnly = errors.New("Windows cannot ask a process to exit, only end it immediately")
 	// ErrNoDocker means that Docker does not appear to be in use here.
 	ErrNoDocker = errors.New("docker is not available")
 )
@@ -59,6 +61,10 @@ type ProcessController interface {
 	Signal(id Identity, mode StopMode) error
 	WaitExit(ctx context.Context, id Identity) error
 }
+
+// forceOnly is implemented by systems that may be unable to stop a process
+// gracefully.
+type forceOnly interface{ ForceOnly() bool }
 
 // System is everything needed from the operating system.
 type System interface {
@@ -181,7 +187,7 @@ func forwards(l Listener, p PublishedPort) bool {
 
 // isForwarder recognises the programs that Docker listens with.
 func isForwarder(p Process) bool {
-	switch p.Name {
+	switch strings.TrimSuffix(p.Name, ".exe") {
 	case "docker-proxy", "docker-desktop-user-distro", "com.docker.backend", "rootlesskit", "vpnkit-bridge":
 		return true
 	}
@@ -322,8 +328,9 @@ func userOf(l Listener) string {
 	return fmt.Sprintf("uid %d", l.UID)
 }
 
-// Check returns ErrProtected if t must not be stopped.
-func (s Service) Check(t Target) error {
+// Check returns ErrProtected if t must not be stopped, and ErrForceOnly if it
+// cannot be stopped gracefully here.
+func (s Service) Check(t Target, mode StopMode) error {
 	if t.Process == nil {
 		return nil
 	}
@@ -339,6 +346,9 @@ func (s Service) Check(t Target) error {
 	case slices.Contains(ancestors, t.Process.PID):
 		return fmt.Errorf("%w: %s is running this command", ErrProtected, t)
 	}
+	if limited, ok := s.System.(forceOnly); ok && limited.ForceOnly() && mode != Force {
+		return fmt.Errorf("%s: %w", t, ErrForceOnly)
+	}
 	return nil
 }
 
@@ -346,7 +356,7 @@ func (s Service) Check(t Target) error {
 // unchanged. It returns what is using the port afterwards. If a graceful stop
 // takes longer than timeout, it returns ErrStillRunning and does nothing more.
 func (s Service) Stop(ctx context.Context, t Target, mode StopMode, timeout time.Duration) (Result, error) {
-	if err := s.Check(t); err != nil {
+	if err := s.Check(t, mode); err != nil {
 		return Result{}, err
 	}
 	filter := Filter{Ports: []uint16{t.Port}, Protocols: t.Protocols}

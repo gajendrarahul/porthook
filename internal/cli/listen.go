@@ -20,6 +20,9 @@ import (
 	"github.com/gajendrarahul/porthook/internal/webhook/store"
 )
 
+// windowsAddrInUse is WSAEADDRINUSE, which package syscall does not translate.
+const windowsAddrInUse = syscall.Errno(10048)
+
 var errRemoteBind = errors.New("this address can be reached from other machines; add --allow-remote if you mean it")
 
 type listenFlags struct {
@@ -89,7 +92,7 @@ func (a *app) runListen(cmd *cobra.Command, f listenFlags) error {
 	}
 	l, err := (&net.ListenConfig{}).Listen(ctx, "tcp", net.JoinHostPort(addr.String(), strconv.Itoa(port)))
 	if err != nil {
-		if errors.Is(err, syscall.EADDRINUSE) {
+		if errors.Is(err, syscall.EADDRINUSE) || errors.Is(err, windowsAddrInUse) {
 			return fmt.Errorf("port %d is already in use; see what is using it with: porthook ports inspect %d", port, port)
 		}
 		return fmt.Errorf("listen: %w", err)

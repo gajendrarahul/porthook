@@ -228,7 +228,7 @@ func (m model) ask(mode ports.StopMode) model {
 	r := m.rows[m.cursor]
 	target, err := ports.Choose(r.result, r.port, ports.Selector{})
 	if err == nil {
-		err = m.o.Service.Check(target)
+		err = m.o.Service.Check(target, mode)
 	}
 	if err != nil {
 		m.message = explain(err)
@@ -242,7 +242,9 @@ func explain(err error) string {
 	msg := "Error: " + output.Clean(err.Error())
 	switch {
 	case errors.Is(err, ports.ErrPermission), errors.Is(err, ports.ErrOwnerUnknown):
-		msg += ". Running with sudo may help."
+		msg += ". Running " + ports.ElevatedHow + " may help."
+	case errors.Is(err, ports.ErrForceOnly):
+		msg += ". Press f to do that."
 	case errors.Is(err, ports.ErrStillRunning):
 		msg += ". Press f to end it immediately."
 	case errors.Is(err, ports.ErrAmbiguous):
@@ -352,7 +354,10 @@ func summary(r row) string {
 }
 
 func user(name string, uid uint32) string {
-	if name == "" {
+	switch {
+	case name == "" && uid == ports.NoUID:
+		return "(unknown)"
+	case name == "":
 		return fmt.Sprintf("uid %d", uid)
 	}
 	return output.Clean(name)
@@ -375,7 +380,7 @@ func details(r row) []string {
 			lines = append(lines, processLines(p)...)
 		}
 	default:
-		lines = append(lines, "The owner could not be determined. Running with sudo may show it.")
+		lines = append(lines, "The owner could not be determined. Running "+ports.ElevatedHow+" may show it.")
 	}
 	return lines
 }
