@@ -138,7 +138,7 @@ type ContainerSource interface {
 }
 
 // package webhook/server
-type Recorder interface {
+type Recorder interface { // nil means the request survives a crash
     Record(ctx context.Context, r webhook.Request) error
 }
 
@@ -166,15 +166,9 @@ Limits (configurable): 5 MiB body, 64 KiB headers, 32 concurrent requests, 5 s h
 
 Bodies are stored as received after HTTP transfer decoding; `Content-Encoding` is left untouched. Go's `net/http` normalises header name case and does not retain the order of different headers. Repeated values keep their order. This is documented as a fidelity limit.
 
-```sql
-CREATE TABLE requests (
-  id TEXT PRIMARY KEY, received_at INTEGER NOT NULL, method TEXT NOT NULL,
-  host TEXT NOT NULL, raw_target TEXT NOT NULL, proto TEXT NOT NULL,
-  remote_addr TEXT NOT NULL, headers TEXT NOT NULL, dropped_headers TEXT NOT NULL,
-  body BLOB NOT NULL, size INTEGER NOT NULL
-) STRICT;
-CREATE INDEX requests_received ON requests(received_at DESC);
+The `requests` table is defined in `internal/webhook/store/migrations/`. Milestone 5 adds:
 
+```sql
 CREATE TABLE replays (
   id TEXT PRIMARY KEY,
   request_id TEXT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
@@ -190,7 +184,8 @@ CREATE TABLE replays (
 - `synchronous=FULL`, because the sender will not retry after a 200.
 - Embedded migrations are tracked with `user_version`. A database from a newer version is refused, not modified.
 - IDs are 12 random lowercase base32 characters. Ordering uses `received_at`.
-- Retention runs at listener start and in each insert transaction: 7 days, 1,000 requests, 256 MiB of bodies.
+- The sender is answered before the terminal is updated, so a paused terminal cannot delay it.
+- Retention runs at listener start and in each insert transaction: 7 days, 1,000 requests, 256 MiB of bodies. The request being saved is never the one removed.
 - Replay response bodies are kept up to 64 KiB.
 
 ## 7. Replay, signatures and export

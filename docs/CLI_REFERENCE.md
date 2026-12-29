@@ -100,6 +100,53 @@ Opens the interactive screen. It needs a terminal.
 
 When asked to confirm, only `y` means yes.
 
+### `porthook webhook listen`
+
+Captures every request sent to a local address until you press Ctrl+C. Point a tunnel at the address to receive webhooks from the internet.
+
+| Flag | Meaning |
+|---|---|
+| `--host <address>` | Address to listen on. Default: the `webhook.host` setting |
+| `--port <n>` | Port. `0` picks a free one. Default: the `webhook.port` setting |
+| `--status <n>` | HTTP status to answer with, 200-599 |
+| `--max-body <size>` | Largest body to accept, such as `5MiB` |
+| `--allow-remote` | Allow an address that other machines can reach |
+
+A request is answered only after it is safely on disk. Senders get 413 if the body is too large, and 503 with `Retry-After` if saving fails or too many requests arrive at once. Rejected requests are not stored.
+
+Each capture is printed as one line. With `--json`, each line is an object whose `kind` is `webhook.captured`, with the same fields as an entry of `webhook list`.
+
+### `porthook webhook list`
+
+Lists captured requests, newest first.
+
+| Flag | Meaning |
+|---|---|
+| `--method <m>` | Only this HTTP method |
+| `--path <text>` | Only paths containing this text |
+| `--since <age>` | Only the last part of history, such as `30m`, `12h` or `7d` |
+| `--search <text>` | Text in the path, headers or body, matching case |
+| `--limit <n>` | Show at most this many. Default 50 |
+
+With `--json`, `kind` is `webhook.list`. `data.requests` entries have `id`, `received_at`, `method`, `host`, `target`, `content_type` and `size`. `data.more` is `true` if the limit hid some.
+
+### `porthook webhook inspect <id>`
+
+Shows one request. JSON bodies are indented for display; the stored body never changes. The ID can be shortened to any part that identifies one request.
+
+| Flag | Meaning |
+|---|---|
+| `--raw` | Write only the exact body. Refused on a terminal if the body could disturb it |
+| `--show-secrets` | Show credentials and signatures in headers and the query |
+
+Credentials in headers and query parameters appear as `[redacted]`. **Bodies are not redacted.** With `--json`, `kind` is `webhook.inspect`, and `data.body` has `encoding` (always `base64`) and `data`.
+
+Header names appear in their standard form (`X-Github-Event`), and the order of different headers is not kept.
+
+### `porthook webhook delete <id>...` and `porthook webhook purge`
+
+`delete` removes the named requests. `purge` needs `--older-than <age>` or `--all`. Both ask first unless you add `--yes`. With `--json`, `data.deleted` is the number removed.
+
 ### `porthook completion <shell>`
 
 Prints a completion script for `bash`, `zsh`, `fish` or `powershell`. Always plain text.
@@ -133,7 +180,7 @@ With `--log-level debug`, stderr also contains log lines, so do not parse it as 
 | 0 | Success | - |
 | 1 | Unexpected failure | `internal` or `unsupported_platform` |
 | 2 | Invalid usage or configuration | `invalid_usage` |
-| 3 | Nothing is on that port, or the chosen process or container is not | `not_found` |
+| 3 | Nothing is on that port, the chosen process or container is not, or no request has that ID | `not_found` |
 | 4 | Not permitted, or the owner is hidden | `permission_denied`, `owner_unknown` |
-| 5 | Not confirmed, or refused for safety | `cancelled`, `confirmation_required`, `ambiguous_target`, `protected`, `target_changed` |
+| 5 | Not confirmed, or refused for safety | `cancelled`, `confirmation_required`, `ambiguous_target`, `protected`, `target_changed`, `ambiguous_id`, `remote_not_allowed`, `unsafe_output` |
 | 6 | The process did not exit in time and is still running | `still_running` |

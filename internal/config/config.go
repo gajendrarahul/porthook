@@ -90,6 +90,7 @@ type Config struct {
 	CommonPorts PortList
 	StopTimeout Duration
 	Docker      Bool
+	Webhook     Webhook
 }
 
 // file mirrors the YAML document. Pointers distinguish absent values.
@@ -102,6 +103,7 @@ type file struct {
 		StopTimeout *string `yaml:"stop_timeout"`
 		Docker      *bool   `yaml:"docker"`
 	} `yaml:"ports"`
+	Webhook webhookFile `yaml:"webhook"`
 }
 
 // Locate finds the configuration file path without reading the file.
@@ -161,6 +163,9 @@ func Load(in Inputs) (Config, error) {
 	cfg.Docker = Bool{true, SourceDefault}
 	if f.Ports.Docker != nil {
 		cfg.Docker = Bool{*f.Ports.Docker, SourceFile}
+	}
+	if cfg.Webhook, err = resolveWebhook(f.Webhook); err != nil {
+		return Config{}, err
 	}
 	return cfg, nil
 }

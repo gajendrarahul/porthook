@@ -37,9 +37,9 @@ Each is created only in the milestone that needs it.
 | `internal/ports/osproc` | Sockets, processes and signals per OS | 2-3 |
 | `internal/docker` | Minimal Engine API client; `cli` adapts it to `ports` | 3 |
 | `internal/tui` | Bubble Tea models | 3, 5 |
-| `internal/webhook` | Request types, redaction, retention rules | 4 |
+| `internal/webhook` | Request types and redaction | 4 |
 | `internal/webhook/server` | HTTP capture | 4 |
-| `internal/webhook/store` | SQLite persistence and migrations | 4 |
+| `internal/webhook/store` | SQLite persistence, retention and migrations | 4 |
 | `internal/webhook/replay` | Destination policy and sending | 5 |
 | `internal/webhook/signature` | Verify and sign | 5 |
 | `internal/webhook/export` | cURL and JSON | 5 |

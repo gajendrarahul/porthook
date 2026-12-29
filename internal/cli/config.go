@@ -31,6 +31,14 @@ type setting struct {
 	Source config.Source `json:"source"`
 }
 
+func orUnlimited[T comparable](value T, shown any) any {
+	var zero T
+	if value == zero {
+		return config.Unlimited
+	}
+	return shown
+}
+
 func (a *app) configCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
@@ -81,6 +89,19 @@ func (a *app) runConfigShow(cmd *cobra.Command, _ []string) error {
 			{"ports.docker", cfg.Docker.Value, cfg.Docker.Source},
 		},
 	}
+	w := cfg.Webhook
+	result.Settings = append(result.Settings,
+		setting{"webhook.host", w.Host.Value, w.Host.Source},
+		setting{"webhook.port", w.Port.Value, w.Port.Source},
+		setting{"webhook.response_status", w.ResponseStatus.Value, w.ResponseStatus.Source},
+		setting{"webhook.max_body_size", config.FormatSize(w.MaxBodySize.Value), w.MaxBodySize.Source},
+		setting{"webhook.max_concurrent", w.MaxConcurrent.Value, w.MaxConcurrent.Source},
+		setting{"webhook.drop_headers", w.DropHeaders.Value, w.DropHeaders.Source},
+		setting{"webhook.redact_headers", w.RedactHeaders.Value, w.RedactHeaders.Source},
+		setting{"webhook.retention.max_age", orUnlimited(w.MaxAge.Value, w.MaxAge.Value.String()), w.MaxAge.Source},
+		setting{"webhook.retention.max_requests", orUnlimited(w.MaxRequests.Value, w.MaxRequests.Value), w.MaxRequests.Source},
+		setting{"webhook.retention.max_total_size", orUnlimited(w.MaxTotalSize.Value, config.FormatSize(w.MaxTotalSize.Value)), w.MaxTotalSize.Source},
+	)
 	if a.json {
 		return output.JSON(a.env.Stdout, "config.show", result)
 	}

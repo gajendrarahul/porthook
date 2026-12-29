@@ -41,7 +41,7 @@ Accepted when:
 
 ## Milestone 3: Port resolver
 
-Status: in review.
+Status: complete.
 
 Build order: Docker Desktop spike, Docker client, ownership matching, graceful stop, force stop, container stop, TUI.
 
@@ -56,6 +56,8 @@ Accepted when:
 A Linux-only `v0.1` pre-release is recommended here to get early feedback.
 
 ## Milestone 4: Webhook catcher
+
+Status: in review.
 
 Build order: store and migrations, capture handler, listener lifecycle, list/inspect, delete/purge, retention.
 

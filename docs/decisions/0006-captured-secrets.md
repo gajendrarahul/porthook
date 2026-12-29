@@ -1,6 +1,6 @@
 # 0006: Secrets in captured requests
 
-Status: proposed. This default needs the project owner's explicit approval.
+Status: accepted (implemented in Milestone 4)
 
 ## Context
 

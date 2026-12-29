@@ -26,6 +26,22 @@ func TestClean(t *testing.T) {
 	}
 }
 
+func TestCleanLines(t *testing.T) {
+	if got, want := CleanLines("a\tb\r\n\x1b[2J\rc\n"), "a\tb\n\\x1b[2J\\x0dc\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestJSONLine(t *testing.T) {
+	var b bytes.Buffer
+	if err := JSONLine(&b, "k", map[string]string{"a": "x\ny"}); err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"schema_version":1,"kind":"k","data":{"a":"x\ny"},"warnings":[]}` + "\n"; b.String() != want {
+		t.Errorf("got %q", b.String())
+	}
+}
+
 func FuzzClean(f *testing.F) {
 	f.Add("\x1b]0;title\x07 \u202e \xff")
 	f.Fuzz(func(t *testing.T, s string) {

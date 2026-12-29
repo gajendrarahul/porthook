@@ -24,11 +24,14 @@ type Env struct {
 	// Interactive reports whether a person can answer prompts, and FullScreen
 	// whether output also goes to a terminal.
 	Interactive, FullScreen bool
-	LookupEnv               func(string) (string, bool)
-	UserConfigDir           func() (string, error)
-	Build                   buildinfo.Info
-	System                  ports.System
-	Containers              ports.ContainerSource
+	// StdoutTerminal reports whether results are shown on a terminal.
+	StdoutTerminal bool
+	LookupEnv      func(string) (string, bool)
+	UserConfigDir  func() (string, error)
+	UserDataDir    func() (string, error)
+	Build          buildinfo.Info
+	System         ports.System
+	Containers     ports.ContainerSource
 }
 
 // app carries state shared by the commands of one invocation.
@@ -64,7 +67,7 @@ func (a *app) rootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:           buildinfo.Name,
 		Short:         "Your local development command center",
-		Long:          "Porthook helps you resolve local port conflicts and work with webhooks.\n\nThis is an early development build: webhook commands are not available yet.",
+		Long:          "Porthook helps you resolve local port conflicts and work with webhooks.\n\nThis is an early development build: captured webhooks cannot be replayed yet.",
 		Args:          noArgs,
 		RunE:          showHelp,
 		SilenceErrors: true,
@@ -80,7 +83,7 @@ func (a *app) rootCommand() *cobra.Command {
 	flags.BoolVar(&a.json, "json", false, "write results as JSON")
 	flags.StringVar(&a.logLevel, "log-level", "", "debug, info, warn or error (default warn)")
 
-	root.AddCommand(a.versionCommand(), a.configCommand(), a.portsCommand(), a.tuiCommand())
+	root.AddCommand(a.versionCommand(), a.configCommand(), a.portsCommand(), a.webhookCommand(), a.tuiCommand())
 	addCompletion(root)
 	return root
 }

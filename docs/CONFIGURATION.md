@@ -2,7 +2,7 @@
 
 Porthook works with no configuration file.
 
-**Available now:** `log.level` and everything under `ports`. The other settings below are planned, and are rejected as unknown keys until the milestone that adds them.
+**Available now:** everything under `log`, `ports` and `webhook`. The other settings below are planned, and are rejected as unknown keys until the milestone that adds them.
 
 ## Precedence
 
@@ -17,6 +17,8 @@ Command-line flags, then `PORTHOOK_*` environment variables, then the config fil
 | Windows | `%AppData%\porthook\config.yaml` | `%LocalAppData%\porthook\` |
 
 `--config <file>` or `PORTHOOK_CONFIG` selects another file. Porthook does not search the current directory, because a cloned repository should not be able to change its behaviour.
+
+Captured webhooks are in `webhooks.db` in the data directory.
 
 Under `sudo`, the home directory may be root's. `ports` commands never write files, so they do not leave root-owned data behind.
 
@@ -65,6 +67,7 @@ Milestone 1 supports `PORTHOOK_CONFIG` and `PORTHOOK_LOG_LEVEL`. Others are adde
 
 - Unknown keys are errors that name the key and line, so typos do not pass silently.
 - A missing default file is fine. A missing `--config` file is an error.
+- Sizes use `B`, `KiB`, `MiB`, `GiB`, `KB`, `MB` or `GB`. Ages use `m`, `h` or `d`, such as `7d`.
 - Webhook secrets are referenced by variable name. A literal `secret:` key is rejected.
 - `retention` limits of `0` are rejected; use `unlimited` to disable one deliberately.
 - `porthook config show` prints effective values and their sources.
