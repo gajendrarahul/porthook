@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "kind": "version",
+  "data": {
+    "version": "v0.1.0",
+    "commit": "abc123",
+    "date": "2026-01-02T03:04:05Z",
+    "go": "go1.27.0",
+    "platform": "linux/amd64"
+  },
+  "warnings": []
+}

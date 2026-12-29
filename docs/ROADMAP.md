@@ -4,9 +4,11 @@ Status: draft for approval. Each milestone starts only after the previous one is
 
 ## Milestone 1: Foundation
 
+Status: in review.
+
 Task breakdown:
 
-1. Settle the copyright holder. Initialise Git and the Go module (`github.com/gajendrarahul/porthook`); add `LICENSE` and `.gitignore`.
+1. Initialise Git and the Go module (`github.com/gajendrarahul/porthook`); add `LICENSE` and `.gitignore`.
 2. Add `buildinfo`, a thin `main` with signal handling, and the root command.
 3. Add exit-code mapping and error output, with tests.
 4. Add `version`, in text and JSON, using the shared JSON envelope.

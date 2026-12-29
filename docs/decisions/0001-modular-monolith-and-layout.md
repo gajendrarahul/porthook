@@ -1,6 +1,6 @@
 # 0001: Modular monolith and package layout
 
-Status: proposed
+Status: accepted (implemented in Milestone 1)
 
 ## Context
 

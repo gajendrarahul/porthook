@@ -1,0 +1,195 @@
+// Package config resolves Porthook's settings from flags, the environment, a
+// YAML file and defaults, in that order of precedence.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// Environment variables read by this package. An empty value counts as unset.
+const (
+	EnvConfig   = "PORTHOOK_CONFIG"
+	EnvLogLevel = "PORTHOOK_LOG_LEVEL"
+)
+
+const defaultLogLevel = "warn"
+
+// Source says where a value came from.
+type Source string
+
+// Sources, from highest to lowest precedence.
+const (
+	SourceFlag    Source = "flag"
+	SourceEnv     Source = "environment"
+	SourceFile    Source = "file"
+	SourceDefault Source = "default"
+)
+
+// Inputs holds everything settings can be resolved from. Nil flags were not
+// given.
+type Inputs struct {
+	ConfigFlag    *string
+	LogLevelFlag  *string
+	LookupEnv     func(string) (string, bool)
+	UserConfigDir func() (string, error)
+	AppName       string
+}
+
+// Location is the configuration file in use. The file may not exist.
+type Location struct {
+	Path   string
+	Source Source
+}
+
+// LogLevel is a resolved log level.
+type LogLevel struct {
+	Level  slog.Level
+	Source Source
+}
+
+// Config holds the effective settings.
+type Config struct {
+	Location   Location
+	FileLoaded bool
+	LogLevel   LogLevel
+}
+
+// file mirrors the YAML document. Pointers distinguish absent values.
+type file struct {
+	Log struct {
+		Level *string `yaml:"level"`
+	} `yaml:"log"`
+}
+
+// Locate finds the configuration file path without reading the file.
+func Locate(in Inputs) (Location, error) {
+	if in.ConfigFlag != nil {
+		if *in.ConfigFlag == "" {
+			return Location{}, errors.New("--config needs a file path")
+		}
+		return Location{*in.ConfigFlag, SourceFlag}, nil
+	}
+	if v := in.env(EnvConfig); v != "" {
+		return Location{v, SourceEnv}, nil
+	}
+	dir, err := in.UserConfigDir()
+	if err != nil {
+		return Location{}, fmt.Errorf("find the user config directory (use --config to name a file): %w", err)
+	}
+	return Location{filepath.Join(dir, in.AppName, "config.yaml"), SourceDefault}, nil
+}
+
+// Load resolves and validates all settings.
+func Load(in Inputs) (Config, error) {
+	loc, err := Locate(in)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg := Config{Location: loc}
+
+	var f file
+	data, err := os.ReadFile(loc.Path)
+	switch {
+	case err == nil:
+		if f, err = parse(data); err != nil {
+			return Config{}, fmt.Errorf("config file %s: %w", loc.Path, err)
+		}
+		cfg.FileLoaded = true
+	case errors.Is(err, fs.ErrNotExist) && loc.Source == SourceDefault:
+		// The default file is optional.
+	default:
+		return Config{}, fmt.Errorf("read config file: %w", err)
+	}
+
+	if cfg.LogLevel, err = in.logLevel(f); err != nil {
+		return Config{}, err
+	}
+	return cfg, nil
+}
+
+func (in Inputs) env(key string) string {
+	v, _ := in.LookupEnv(key)
+	return v
+}
+
+func (in Inputs) logLevel(f file) (LogLevel, error) {
+	// Validate the file even when a flag or variable overrides it, so that a
+	// mistake there is not hidden.
+	if f.Log.Level != nil {
+		if _, err := parseLevel(*f.Log.Level); err != nil {
+			return LogLevel{}, fmt.Errorf("log.level in config file: %w", err)
+		}
+	}
+	value, source, name := defaultLogLevel, SourceDefault, "default log level"
+	switch env := in.env(EnvLogLevel); {
+	case in.LogLevelFlag != nil:
+		value, source, name = *in.LogLevelFlag, SourceFlag, "--log-level"
+	case env != "":
+		value, source, name = env, SourceEnv, EnvLogLevel
+	case f.Log.Level != nil:
+		value, source, name = *f.Log.Level, SourceFile, "log.level"
+	}
+	level, err := parseLevel(value)
+	if err != nil {
+		return LogLevel{}, fmt.Errorf("%s: %w", name, err)
+	}
+	return LogLevel{level, source}, nil
+}
+
+func parseLevel(s string) (slog.Level, error) {
+	switch strings.ToLower(s) {
+	case "debug":
+		return slog.LevelDebug, nil
+	case "info":
+		return slog.LevelInfo, nil
+	case "warn":
+		return slog.LevelWarn, nil
+	case "error":
+		return slog.LevelError, nil
+	}
+	return 0, fmt.Errorf("unknown level %q (use debug, info, warn or error)", s)
+}
+
+func parse(data []byte) (file, error) {
+	var f file
+	dec := yaml.NewDecoder(strings.NewReader(string(data)))
+	dec.KnownFields(true)
+	if err := dec.Decode(&f); err != nil {
+		if errors.Is(err, io.EOF) { // empty, or comments only
+			return file{}, nil
+		}
+		return file{}, friendly(err)
+	}
+	var extra yaml.Node
+	if err := dec.Decode(&extra); err == nil {
+		return file{}, errors.New("only one YAML document is allowed")
+	} else if !errors.Is(err, io.EOF) {
+		return file{}, friendly(err)
+	}
+	return f, nil
+}
+
+var unknownField = regexp.MustCompile(`field (.+) not found in type .+`)
+
+// friendly rewrites YAML errors that would otherwise expose Go type names.
+func friendly(err error) error {
+	var typeErr *yaml.TypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	msgs := make([]string, len(typeErr.Errors))
+	for i, m := range typeErr.Errors {
+		msgs[i] = unknownField.ReplaceAllString(m, `unknown key "$1"`)
+	}
+	return errors.New(strings.Join(msgs, "; "))
+}

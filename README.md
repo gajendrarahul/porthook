@@ -2,7 +2,7 @@
 
 **Your local development command center.**
 
-> **Status: planning.** Nothing is implemented yet. This README describes what Porthook is meant to become. Commands below are the planned interface, not working software.
+> **Status: early development.** Only the foundation exists: `version`, `config` and shell completion. Port and webhook commands are not implemented yet.
 
 Porthook is an open-source, local-first CLI/TUI, written in Go, for two everyday development problems:
 
@@ -11,7 +11,20 @@ Porthook is an open-source, local-first CLI/TUI, written in Go, for two everyday
 
 It needs no account, sends no telemetry, and works offline.
 
+## Build from source
+
+Requires Go 1.26 or newer and Make.
+
+```bash
+git clone https://github.com/gajendrarahul/porthook.git
+cd porthook
+make build
+./bin/porthook version
+```
+
 ## Planned usage
+
+These commands do not work yet.
 
 ```bash
 porthook ports                          # who is using common dev ports?
@@ -42,10 +55,11 @@ Linux comes first. macOS and Windows follow before 1.0. See [the platform strate
 - [Architecture](docs/ARCHITECTURE.md) and [decision records](docs/decisions/)
 - [Technical design and CLI contracts](docs/TDD.md)
 - [Security and threat model](docs/SECURITY.md)
+- [CLI reference](docs/CLI_REFERENCE.md) for the commands that exist today
 - [Configuration](docs/CONFIGURATION.md)
 - [Roadmap](docs/ROADMAP.md)
-- [Development guide](docs/DEVELOPMENT.md)
+- [Development guide](docs/DEVELOPMENT.md) and [contributing](CONTRIBUTING.md)
 
 ## License
 
-MIT is planned. The `LICENSE` file will be added in Milestone 1.
+[MIT](LICENSE)

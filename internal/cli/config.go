@@ -1,0 +1,96 @@
+package cli
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/gajendrarahul/porthook/internal/config"
+	"github.com/gajendrarahul/porthook/internal/output"
+)
+
+type configPathResult struct {
+	Path   string        `json:"path"`
+	Source config.Source `json:"source"`
+}
+
+type configShowResult struct {
+	File     configFile `json:"file"`
+	Settings []setting  `json:"settings"`
+}
+
+type configFile struct {
+	Path   string `json:"path"`
+	Loaded bool   `json:"loaded"`
+}
+
+type setting struct {
+	Key    string        `json:"key"`
+	Value  string        `json:"value"`
+	Source config.Source `json:"source"`
+}
+
+func (a *app) configCommand() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "config",
+		Short: "Inspect configuration",
+		Args:  noArgs,
+		RunE:  showHelp,
+	}
+	cmd.AddCommand(
+		&cobra.Command{
+			Use:   "path",
+			Short: "Show which configuration file is used",
+			Args:  noArgs,
+			RunE:  a.runConfigPath,
+		},
+		&cobra.Command{
+			Use:   "show",
+			Short: "Show effective settings and where each came from",
+			Args:  noArgs,
+			RunE:  a.runConfigShow,
+		},
+	)
+	return cmd
+}
+
+func (a *app) runConfigPath(cmd *cobra.Command, _ []string) error {
+	loc, err := config.Locate(a.configInputs(cmd))
+	if err != nil {
+		return usageError{err}
+	}
+	if a.json {
+		return output.JSON(a.env.Stdout, "config.path", configPathResult(loc))
+	}
+	_, err = fmt.Fprintln(a.env.Stdout, loc.Path)
+	return err
+}
+
+func (a *app) runConfigShow(cmd *cobra.Command, _ []string) error {
+	cfg, _, err := a.load(cmd)
+	if err != nil {
+		return err
+	}
+	result := configShowResult{
+		File: configFile{cfg.Location.Path, cfg.FileLoaded},
+		Settings: []setting{
+			{"log.level", strings.ToLower(cfg.LogLevel.Level.String()), cfg.LogLevel.Source},
+		},
+	}
+	if a.json {
+		return output.JSON(a.env.Stdout, "config.show", result)
+	}
+
+	state := "loaded"
+	if !result.File.Loaded {
+		state = "not found, using defaults"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "File: %s (%s)\n\n", result.File.Path, state)
+	for _, s := range result.Settings {
+		fmt.Fprintf(&b, "%s = %s (%s)\n", s.Key, s.Value, s.Source)
+	}
+	_, err = fmt.Fprint(a.env.Stdout, b.String())
+	return err
+}
