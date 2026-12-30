@@ -24,6 +24,8 @@ sha256sum --ignore-missing -c checksums.txt                       # shasum -a 25
 gh attestation verify porthook_*.tar.gz --repo gajendrarahul/porthook   # built by this repository
 ```
 
+The second command needs `gh` 2.49 or newer.
+
 The programs are not signed with an Apple or Microsoft certificate. macOS blocks a copy downloaded with a browser until you run `xattr -d com.apple.quarantine porthook`, and Windows SmartScreen may show a warning.
 
 ## Build from source

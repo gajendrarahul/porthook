@@ -86,7 +86,7 @@ Accepted when:
 
 ## Milestone 6: Release preparation
 
-Status: merged. Signing the archives and tagging `v1.0.0` remain.
+Status: complete. Version 1.0.0 was released on 2026-12-30.
 
 Build order: macOS and Windows spikes, implementations, platform CI, security review, GoReleaser, install docs.
 
