@@ -1,6 +1,6 @@
 # Live webhook forwarding
 
-Status: proposed on 2026-12-30. Nothing here is implemented. Target version: 1.1.0.
+Status: approved on 2026-12-30, including D1-D3. Not implemented yet. Target version: 1.1.0.
 
 ## Summary
 
@@ -20,9 +20,9 @@ Stopped. Captured 2 requests. Forwarded 2: 1 accepted, 1 not accepted.
 
 It reuses the replay engine, so the destination rules, header handling, signature labels and history are the same as for `webhook replay`.
 
-## Decisions to approve
+## Main decisions
 
-| # | Question | Recommendation | Cost |
+| # | Question | Decision | Cost |
 |---|---|---|---|
 | D1 | What does the sender receive? | The listener's own answer, once the request is saved. Never the app's answer | A provider sees 200 even if the app fails, so it does not retry. Handshakes that need an answer from the app do not work |
 | D2 | May the URL have no path, which forwards every path? | Yes, with a warning | With a tunnel, anyone who has its address can reach every path of the app |
