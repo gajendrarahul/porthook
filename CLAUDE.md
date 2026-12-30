@@ -6,15 +6,14 @@ Read first: [roadmap](docs/ROADMAP.md) for the current milestone, [architecture]
 
 ## Current state (2026-12-30)
 
-- Milestones 1-5 are merged. Milestone 6 (release preparation) is on branch `milestone-6`, in pull request 6.
-- All tests pass on Linux, macOS and Windows. Jobs on `macos-latest` were cancelled several times, in both workflows, because GitHub had no Apple silicon machine free. The workflows now use `macos-15` and check each change once instead of twice. `macos-15` jobs can still wait a long time for a machine.
+- Milestones 1-6 are merged, and CI passes on `main`. Version 1.0.0 is not tagged yet.
+- All tests pass on Linux, macOS and Windows. Jobs on `macos-latest` were cancelled several times, in both workflows, because GitHub had no Apple silicon machine free. The workflows now use `macos-15` and check each change once instead of twice. `macos-15` jobs can still be cancelled for the same reason; re-run them.
 - Signing and the draft release run only for a `v*` tag, so they have never been run. The Windows Arm archive is built but has never been run.
 
 Next:
 
-1. After the merge, check that `main` passes.
-2. The maintainer turns on private vulnerability reporting on GitHub; `SECURITY.md` depends on it.
-3. Tag `v1.0.0`, only after the maintainer explicitly approves it.
+1. The maintainer turns on private vulnerability reporting on GitHub; `SECURITY.md` depends on it.
+2. Tag `v1.0.0`, only after the maintainer explicitly approves it.
 
 Update this section when it changes.
 
