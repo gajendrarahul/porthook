@@ -10,7 +10,7 @@ Read first: [roadmap](docs/ROADMAP.md) for the current milestone, [architecture]
 - All tests pass on Linux, macOS and Windows. Jobs on `macos-latest` were cancelled several times, in both workflows, because GitHub had no Apple silicon machine free. The workflows now use `macos-15` and check each change once instead of twice. `macos-15` jobs can still be cancelled for the same reason; re-run them.
 - The Windows Arm archive is built but has never been run.
 
-Next: nothing is planned. The maintainer chooses from "Later" in the [roadmap](docs/ROADMAP.md).
+Next: the maintainer reviews the [design for live forwarding](docs/designs/live-forwarding.md). Do not implement it before it is approved.
 
 Update this section when it changes.
 
