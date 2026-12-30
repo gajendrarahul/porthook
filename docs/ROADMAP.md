@@ -86,7 +86,7 @@ Accepted when:
 
 ## Milestone 6: Release preparation
 
-Status: in review.
+Status: merged. Signing the archives and tagging `v1.0.0` remain.
 
 Build order: macOS and Windows spikes, implementations, platform CI, security review, GoReleaser, install docs.
 
