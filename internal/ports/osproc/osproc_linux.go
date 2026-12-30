@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -29,14 +28,6 @@ func newSystem() ports.System {
 	return inspector{root: "/proc", userName: lookupUser}
 }
 
-func lookupUser(uid uint32) string {
-	u, err := user.LookupId(strconv.FormatUint(uint64(uid), 10))
-	if err != nil {
-		return "" // callers still have the numeric ID
-	}
-	return u.Username
-}
-
 func (in inspector) Listeners(ctx context.Context, f ports.Filter) ([]ports.Listener, error) {
 	sockets, err := in.sockets(f)
 	if err != nil || len(sockets) == 0 {
@@ -53,15 +44,7 @@ func (in inspector) Listeners(ctx context.Context, f ports.Filter) ([]ports.List
 		return nil, err
 	}
 
-	users := make(map[uint32]string)
-	userName := func(uid uint32) string {
-		name, ok := users[uid]
-		if !ok {
-			name = in.userName(uid)
-			users[uid] = name
-		}
-		return name
-	}
+	userName := cached(in.userName)
 	boot := in.bootTime()
 	processes := make(map[int]*ports.Process) // nil once known to have exited
 	listeners := make([]ports.Listener, 0, len(sockets))

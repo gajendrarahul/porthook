@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -101,6 +102,9 @@ func TestUserDataDir(t *testing.T) {
 		{"darwin", map[string]string{"XDG_DATA_HOME": "/data"}, "/home/me/Library/Application Support"},
 		{"windows", map[string]string{"LocalAppData": `C:\L`}, `C:\L`},
 	} {
+		if (tt.goos == "windows") != (runtime.GOOS == "windows") {
+			continue // paths follow the rules of the system running the test
+		}
 		if got, err := userDataDir(tt.goos, env(tt.vars), home); got != tt.want || err != nil {
 			t.Errorf("%s %v: got %q, %v", tt.goos, tt.vars, got, err)
 		}

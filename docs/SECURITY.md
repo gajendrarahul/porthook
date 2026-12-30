@@ -1,6 +1,6 @@
 # Security Design
 
-Status: draft for approval. These are requirements, not implemented protections. A vulnerability reporting address is needed before the first public release.
+To report a vulnerability, see [SECURITY.md](../SECURITY.md) in the repository root.
 
 ## What we protect
 
@@ -66,6 +66,22 @@ Redacted in output and exports: `Authorization`, `Cookie`, `Set-Cookie`, `Proxy-
 
 The database is not encrypted. Disk encryption is the right protection for a lost device. `secure_delete` and a WAL checkpoint after purge reduce leftovers but cannot guarantee erasure on SSDs or from backups.
 
-## Verification before 1.0
+## How each threat is tested
 
-Each threat above must map to at least one automated test, or a written explanation of why it cannot be tested.
+| # | Tests | What remains |
+|---|---|---|
+| T1 | `TestChangedIdentityIsNotSignalled`, `TestStopRefusesChangedTarget` | macOS has no process handles, so a PID reused within microseconds could still be hit |
+| T2 | `TestChoose`, `TestHostAndContainerClaimSamePort`, `TestAmbiguityNamesEveryOwner` | - |
+| T3 | `TestStopAsksFirst`, `TestStopRefusals`, `TestStopNeverEscalates`, `TestCriticalProcessIsProtected` | - |
+| T4 | `FuzzClean`, `TestPortsNeutraliseTerminalEscapes`, `TestWebhookInspect`, `TestDetailHidesSecretsAndEscapes` | `--raw` output sent to a file or program is exact |
+| T5 | `TestDestinationPolicy`, `TestApprovedReplay` | A host that the user approved |
+| T6 | `TestDNSChangeAfterCheck`, `TestProxyIsIgnored` | - |
+| T7 | `TestRedirectIsNotFollowed` | - |
+| T8 | `TestCredentialsStayLocal`, `TestApprovedReplay`, `TestSecretInURLIsNoticed` | Secrets in a body or URL are sent to an approved host |
+| T9 | `TestBodyLimit`, `TestConcurrencyLimit`, `TestIncompleteBodyIsNotSaved`, `TestRetention` | Time limits are fixed in `server.go` and not tested, because a test would take as long as they do. A flood can push older captures out of the history |
+| T10 | `TestWebPageLearnsNothing`, `TestListenRefusesRemoteAddresses` | A web page can still add captures while the listener runs |
+| T11 | `TestPrivateFiles` | On Windows, access follows the user profile's own rules |
+| T12 | `TestLogsHoldNoSecrets`, `TestExportHidesSecrets`, `TestRedactHeader`, `TestRedactTarget`, `TestMaskArgs` | Bodies are never redacted. Secrets with unusual names need `redact_headers` |
+| T13 | `TestCurlReproducesRequest`, `FuzzQuote` | The command is for POSIX shells, not PowerShell or cmd |
+| T14 | `TestWorkingDirectoryIsIgnored` | - |
+| T15 | CI: `govulncheck`, `go mod tidy -diff`, archives tried on clean machines | The programs are not signed with an Apple or Microsoft certificate |

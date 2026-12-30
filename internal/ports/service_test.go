@@ -191,13 +191,31 @@ func TestChoose(t *testing.T) {
 
 func TestCheckProtects(t *testing.T) {
 	s := Service{System: &fakeSystem{ancestors: []int{77}}}
-	for _, p := range []Process{{PID: 1}, {PID: 77}, {PID: 5, Name: "dockerd"}, {PID: 6, Name: "docker-proxy"}} {
-		if err := s.Check(Target{Process: &p}); !errors.Is(err, ErrProtected) {
+	for _, p := range []Process{{PID: 1}, {PID: 77}, {PID: 5, Name: "dockerd"}, {PID: 6, Name: "docker-proxy"}, {PID: 7, Name: "com.docker.backend.exe"}} {
+		if err := s.Check(Target{Process: &p}, Force); !errors.Is(err, ErrProtected) {
 			t.Errorf("%+v: got %v", p, err)
 		}
 	}
-	if err := s.Check(Target{Process: &Process{PID: 8}}); err != nil {
+	if err := s.Check(Target{Process: &Process{PID: 8}}, Graceful); err != nil {
 		t.Error(err)
+	}
+}
+
+type forceOnlySystem struct{ *fakeSystem }
+
+func (forceOnlySystem) ForceOnly() bool { return true }
+
+func TestForceOnlySystem(t *testing.T) {
+	sys, s, target := stopNode(t)
+	s.System = forceOnlySystem{sys}
+	if _, err := s.Stop(t.Context(), target, Graceful, time.Second); !errors.Is(err, ErrForceOnly) || len(sys.signals) != 0 {
+		t.Errorf("graceful: %v, signals %v", err, sys.signals)
+	}
+	if err := s.Check(target, Force); err != nil {
+		t.Errorf("force: %v", err)
+	}
+	if err := s.Check(Target{Container: &Container{}}, Graceful); err != nil {
+		t.Errorf("container: %v", err) // Docker does the asking
 	}
 }
 

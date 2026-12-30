@@ -74,6 +74,8 @@ func classify(err error) (exit int, code string) {
 		return exitNotAccepted, "not_accepted"
 	case errors.Is(err, ports.ErrProtected):
 		return exitRefused, "protected"
+	case errors.Is(err, ports.ErrForceOnly):
+		return exitRefused, "force_required"
 	case errors.Is(err, ports.ErrTargetChanged):
 		return exitRefused, "target_changed"
 	case errors.Is(err, errNotConfirmed):

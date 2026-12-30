@@ -1,6 +1,6 @@
 # CLI Reference
 
-This page covers only commands that exist today. Planned commands are in [TDD.md](TDD.md#1-cli-contract).
+Commands, flags, JSON formats and exit codes on this page are stable within a major version.
 
 ## Global flags
 
@@ -29,7 +29,7 @@ Shows effective settings and where each came from: `flag`, `environment`, `file`
 
 ### `porthook ports` and `porthook ports scan`
 
-The two are the same. They list TCP sockets that are listening and UDP sockets that are bound but not connected. Linux only for now; elsewhere they fail with `unsupported_platform`.
+The two are the same. They list TCP sockets that are listening and UDP sockets that are bound but not connected. They work on Linux, macOS and Windows; elsewhere they fail with `unsupported_platform`. `uid` is `null` on Windows, which also lists connected UDP sockets.
 
 | Flag | Meaning |
 |---|---|
@@ -76,7 +76,7 @@ Shows the process or container using a port, asks, then stops it and checks the 
 | `--force` | End it immediately, without letting it clean up |
 | `-y`, `--yes` | Do not ask. Required in scripts and with `--json` |
 
-- **Processes** receive SIGTERM. If one has not exited in time, the command fails with code 6 and leaves it running. Only `--force` kills it.
+- **Processes** receive SIGTERM. If one has not exited in time, the command fails with code 6 and leaves it running. Only `--force` kills it. Windows cannot ask a process to exit, so there `--force` is required; without it, the command stops nothing and fails with `force_required`.
 - **Containers** are stopped by Docker, which kills them if they have not exited within the timeout. This is Docker's normal behaviour, and the prompt says so.
 - If a port has more than one owner, or the owner is hidden, nothing is stopped. `--yes` does not change that.
 - Porthook refuses to stop the system's first process, Docker itself, and any process that is running the command, such as your terminal.
@@ -228,6 +228,6 @@ With `--log-level debug`, stderr also contains log lines, so do not parse it as 
 | 2 | Invalid usage or configuration | `invalid_usage` |
 | 3 | Nothing is on that port, the chosen process or container is not, or no request has that ID | `not_found` |
 | 4 | Not permitted, or the owner is hidden | `permission_denied`, `owner_unknown` |
-| 5 | Not confirmed, or refused for safety | `cancelled`, `confirmation_required`, `ambiguous_target`, `protected`, `target_changed`, `ambiguous_id`, `remote_not_allowed`, `unsafe_output`, `destination_not_approved`, `destination_blocked` |
+| 5 | Not confirmed, or refused for safety | `cancelled`, `confirmation_required`, `ambiguous_target`, `protected`, `target_changed`, `ambiguous_id`, `remote_not_allowed`, `unsafe_output`, `force_required`, `destination_not_approved`, `destination_blocked` |
 | 6 | The process did not exit in time and is still running, or a replay was not answered in time | `still_running`, `timed_out` |
 | 7 | A replay was answered with a status other than 2xx. The result is still printed | `not_accepted` |

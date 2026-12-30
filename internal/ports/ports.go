@@ -5,13 +5,28 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"math"
 	"net/netip"
+	"runtime"
 	"slices"
 	"time"
 )
 
 // ErrUnsupported means that ports cannot be inspected on this operating system.
 var ErrUnsupported = errors.New("port inspection is not supported on this platform yet")
+
+// NoUID is used where users have no numeric ID, as on Windows.
+const NoUID = math.MaxUint32
+
+// ElevatedHow says how to run a command with more rights on this system.
+var ElevatedHow = elevatedHow(runtime.GOOS)
+
+func elevatedHow(goos string) string {
+	if goos == "windows" {
+		return "as administrator"
+	}
+	return "with sudo"
+}
 
 // Protocol is a transport protocol.
 type Protocol string

@@ -87,12 +87,12 @@ func (a *app) runStop(cmd *cobra.Command, arg string, f stopFlags) error {
 		}
 		return withHint(err)
 	}
-	if err := svc.Check(target); err != nil {
-		return err
-	}
 	mode := ports.Graceful
 	if f.force {
 		mode = ports.Force
+	}
+	if err := svc.Check(target, mode); err != nil {
+		return withHint(err)
 	}
 	if !f.yes {
 		if a.json || !a.env.Interactive {
@@ -118,7 +118,9 @@ func withHint(err error) error {
 	case errors.Is(err, ports.ErrAmbiguous):
 		hint = "choose one with --pid, --container or --protocol"
 	case errors.Is(err, ports.ErrPermission), errors.Is(err, ports.ErrOwnerUnknown):
-		hint = "running with sudo may help"
+		hint = "running " + ports.ElevatedHow + " may help"
+	case errors.Is(err, ports.ErrForceOnly):
+		hint = "add --force to do that"
 	case errors.Is(err, ports.ErrStillRunning):
 		hint = "wait, or end it immediately with --force"
 	default:

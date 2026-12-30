@@ -1,6 +1,6 @@
 # Product Requirements
 
-Status: draft for approval.
+Status: implemented.
 
 ## 1. Problem and users
 

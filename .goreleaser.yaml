@@ -1,0 +1,39 @@
+version: 2
+
+before:
+  hooks:
+    - .github/licenses.sh THIRD_PARTY_LICENSES.txt
+
+builds:
+  - main: ./cmd/porthook
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    # The commit's date, not today's, so that a rebuild gives the same file.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    ldflags:
+      - -s -w
+      - -X github.com/gajendrarahul/porthook/internal/buildinfo.version=v{{ .Version }}
+      - -X github.com/gajendrarahul/porthook/internal/buildinfo.commit={{ .FullCommit }}
+      - -X github.com/gajendrarahul/porthook/internal/buildinfo.date={{ .CommitDate }}
+
+archives:
+  - name_template: "porthook_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files: [LICENSE, README.md, THIRD_PARTY_LICENSES.txt]
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "0.0.0-snapshot.{{ .ShortCommit }}"
+
+# The release workflow publishes, after testing the archives.
+release:
+  disable: true
+changelog:
+  disable: true

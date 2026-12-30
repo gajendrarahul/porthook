@@ -88,7 +88,7 @@ func open(ctx context.Context, path string, r Retention) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open webhook database: %w", err)
 	}
-	dsn := url.URL{Scheme: "file", Path: filepath.ToSlash(abs), RawQuery: url.Values{
+	dsn := url.URL{Scheme: "file", Path: uriPath(filepath.ToSlash(abs)), RawQuery: url.Values{
 		"_busy_timeout": {strconv.FormatInt(busyTimeout.Milliseconds(), 10)},
 		"_journal_mode": {"WAL"},  // readers do not block the listener
 		"_synchronous":  {"FULL"}, // a sender does not retry after a 200
@@ -107,6 +107,15 @@ func open(ctx context.Context, path string, r Retention) (*Store, error) {
 		return nil, fmt.Errorf("prepare webhook database: %w", err)
 	}
 	return s, nil
+}
+
+// uriPath makes "C:/x" into "/C:/x". Otherwise "C:" would be read as the name
+// of another machine.
+func uriPath(path string) string {
+	if !strings.HasPrefix(path, "/") {
+		return "/" + path
+	}
+	return path
 }
 
 // Close releases the database.

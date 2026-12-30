@@ -59,7 +59,7 @@ signatures:                  # default: none
 
 ## Environment variables
 
-Milestone 1 supports `PORTHOOK_CONFIG` and `PORTHOOK_LOG_LEVEL`. Others are added explicitly and documented here. `NO_COLOR` and `DOCKER_HOST` keep their usual meanings; `DOCKER_HOST` is used only for local endpoints.
+`PORTHOOK_CONFIG` and `PORTHOOK_LOG_LEVEL` set the config file and the log level. `NO_COLOR` and `DOCKER_HOST` keep their usual meanings; `DOCKER_HOST` is used only for local endpoints.
 
 ## Validation
 

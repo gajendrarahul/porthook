@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -123,7 +124,7 @@ func TestUnavailable(t *testing.T) {
 		t.Errorf("stale socket: %v", err)
 	}
 
-	if os.Getuid() != 0 {
+	if runtime.GOOS != "windows" && os.Getuid() != 0 {
 		if err := os.Chmod(stale, 0); err != nil {
 			t.Fatal(err)
 		}

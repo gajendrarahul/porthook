@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -27,6 +28,9 @@ func (c received) Record(_ context.Context, r webhook.Request) error { c <- r; r
 
 // The exported command is run for real and must reproduce the request.
 func TestCurlReproducesRequest(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shells for Windows rewrite arguments that look like paths")
+	}
 	for _, tool := range []string{"sh", "curl"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Skipf("%s is not installed", tool)

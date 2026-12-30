@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,9 +21,6 @@ const (
 	stateListen = "0A"
 	stateClose  = "07" // for UDP: bound but not connected
 )
-
-// commLimit is how much of a process name the kernel keeps.
-const commLimit = 15
 
 type socket struct {
 	protocol ports.Protocol
@@ -190,25 +186,4 @@ func parseBootTime(stat string) time.Time {
 		}
 	}
 	return time.Time{}
-}
-
-// displayName picks the most recognisable name. The kernel's name is best for
-// scripts such as gunicorn, whose executable is just "python3", but some
-// runtimes replace it: Node.js reports "MainThread". So the kernel's name is
-// used only if the executable or the start of the command line confirms it.
-func displayName(comm, executable string, args []string) string {
-	if executable == "" {
-		return comm
-	}
-	base := filepath.Base(strings.TrimSuffix(executable, " (deleted)"))
-	candidates := []string{base}
-	for _, arg := range args[:min(2, len(args))] {
-		candidates = append(candidates, filepath.Base(arg))
-	}
-	for _, c := range candidates {
-		if comm == c || len(comm) == commLimit && strings.HasPrefix(c, comm) {
-			return c
-		}
-	}
-	return base
 }

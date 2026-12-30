@@ -1,6 +1,6 @@
 # Architecture
 
-Status: draft for approval. Contracts and algorithms are in [TDD.md](TDD.md).
+Status: implemented. Contracts and algorithms are in [TDD.md](TDD.md).
 
 ## Overview
 

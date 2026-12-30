@@ -1,0 +1,111 @@
+# Builds the release archives and tries them on clean machines. For a version
+# tag, it then signs them and creates a draft release, which a maintainer
+# checks and publishes by hand.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.x"
+          check-latest: true
+          cache: false # a release should not depend on earlier runs
+      - name: Check a version before packaging it
+        if: startsWith(github.ref, 'refs/tags/')
+        run: make check vuln
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.7
+          args: release --clean --skip=publish ${{ !startsWith(github.ref, 'refs/tags/') && '--snapshot' || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archives
+          if-no-files-found: error
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt
+
+  install:
+    needs: package
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, archive: linux_amd64.tar.gz }
+          - { os: ubuntu-24.04-arm, archive: linux_arm64.tar.gz }
+          - { os: macos-15, archive: darwin_arm64.tar.gz }
+          - { os: macos-15-intel, archive: darwin_amd64.tar.gz }
+          - { os: windows-latest, archive: windows_amd64.zip }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archives
+          path: archives
+      - name: Check, unpack and try the archive
+        env:
+          ARCHIVE: ${{ matrix.archive }}
+        run: |
+          trap 'echo "::error title=Install failed::line $LINENO: $BASH_COMMAND"' ERR
+          cd archives
+          file=$(ls porthook_*_"$ARCHIVE")
+          if command -v sha256sum >/dev/null; then sum=(sha256sum); else sum=(shasum -a 256); fi
+          grep -F " $file" checksums.txt | tr -d '\r' | "${sum[@]}" -c -
+          mkdir installed
+          case $file in
+            *.zip) pwsh -NoProfile -Command "Expand-Archive '$file' installed" ;;
+            *) tar -xzf "$file" -C installed ;;
+          esac
+          test -s installed/THIRD_PARTY_LICENSES.txt
+          ../.github/smoke.sh "$PWD/installed/porthook"
+
+  draft:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: install
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archives
+          path: archives
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: archives/*
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" archives/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes --title "$TAG"

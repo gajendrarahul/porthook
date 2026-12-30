@@ -1,6 +1,6 @@
 # Contributing
 
-Porthook is at an early stage, so please open an issue before starting anything large.
+Please open an issue before starting anything large. Report security problems [privately](SECURITY.md).
 
 1. Read the [development guide](docs/DEVELOPMENT.md) and the current milestone in the [roadmap](docs/ROADMAP.md).
 2. Keep each change focused, with tests. Bug fixes need a regression test.

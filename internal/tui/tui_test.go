@@ -158,7 +158,7 @@ func TestStubbornProcess(t *testing.T) {
 func TestCannotStop(t *testing.T) {
 	u := start(t, &system{listeners: []ports.Listener{listen(80, 0, "")}})
 	u.press("s")
-	u.see("owner is unknown", "sudo")
+	u.see("owner is unknown", ports.ElevatedHow)
 	u = start(t, &system{listeners: []ports.Listener{listen(80, 99, "shell")}})
 	u.press("s")
 	u.see("refusing to stop")

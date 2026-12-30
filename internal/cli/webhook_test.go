@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gajendrarahul/porthook/internal/ports"
 	"github.com/gajendrarahul/porthook/internal/view"
 	"github.com/gajendrarahul/porthook/internal/webhook"
 	"github.com/gajendrarahul/porthook/internal/webhook/store"
@@ -25,6 +26,7 @@ const helperEnv = "PORTHOOK_TEST_LISTEN"
 
 // TestMain lets the test binary act as a listener that tests can kill.
 func TestMain(m *testing.M) {
+	ports.ElevatedHow = "with sudo" // expected output is the same on every system
 	dir := os.Getenv(helperEnv)
 	if dir == "" {
 		os.Exit(m.Run())
@@ -230,6 +232,13 @@ func TestListenOnBusyPort(t *testing.T) {
 // stops it and returns what it printed.
 func startListener(t *testing.T, env Env, args ...string) (url string, stop func() (code int, stdout string)) {
 	t.Helper()
+	return startListenerLogging(t, env, io.Discard, args...)
+}
+
+// startListenerLogging also copies what is written to stderr after the first
+// line. It is complete once stop has returned.
+func startListenerLogging(t *testing.T, env Env, log io.Writer, args ...string) (url string, stop func() (code int, stdout string)) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	errR, errW := io.Pipe()
 	var out strings.Builder
@@ -244,21 +253,31 @@ func startListener(t *testing.T, env Env, args ...string) (url string, stop func
 		code <- c
 	}()
 	url = readURL(t, errR)
-	go func() { _, _ = io.Copy(io.Discard, errR) }()
+	copied := make(chan struct{})
+	go func() {
+		defer close(copied)
+		_, _ = io.Copy(log, errR)
+	}()
 	return url, func() (int, string) {
 		cancel()
-		return <-code, out.String()
+		c := <-code
+		<-copied
+		return c, out.String()
 	}
 }
 
 func readURL(t *testing.T, r io.Reader) string {
 	t.Helper()
-	line, err := bufio.NewReader(r).ReadString('\n')
-	_, rest, ok := strings.Cut(line, "Listening on ")
-	if err != nil || !ok {
-		t.Fatalf("got %q, %v", line, err)
+	lines := bufio.NewReader(r)
+	for {
+		line, err := lines.ReadString('\n')
+		if _, rest, ok := strings.Cut(line, "Listening on "); ok {
+			return strings.Fields(rest)[0]
+		}
+		if err != nil || !strings.HasPrefix(line, "time=") { // debug logs come first
+			t.Fatalf("got %q, %v", line, err)
+		}
 	}
-	return strings.Fields(rest)[0]
 }
 
 func TestListenCapturesAndReports(t *testing.T) {
