@@ -48,7 +48,7 @@ Public tunnelling, accounts, telemetry, cloud sync, paid features, plugins, prod
 
 | Item | Where it goes |
 |---|---|
-| Live forwarding (`listen --forward-to`) | First candidate after 1.0 |
+| Live forwarding (`listen --forward-to`) | 1.1. See the [design](designs/live-forwarding.md) |
 | Editing a body before replay | After 1.0. Needs clear signature behaviour |
 | Remote Docker, TLS or SSH endpoints | On demand |
 | Project-level config files | After a trust model exists |

@@ -39,8 +39,11 @@ func JSON(w io.Writer, kind string, data any, warnings ...string) error {
 }
 
 // JSONLine writes a result on a single line, for streams of results.
-func JSONLine(w io.Writer, kind string, data any) error {
-	return write(w, envelope{SchemaVersion, kind, data, []string{}}, "")
+func JSONLine(w io.Writer, kind string, data any, warnings ...string) error {
+	if warnings == nil {
+		warnings = []string{}
+	}
+	return write(w, envelope{SchemaVersion, kind, data, warnings}, "")
 }
 
 // JSONError writes a failure.

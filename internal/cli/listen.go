@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"strconv"
 	"sync"
 	"syscall"
@@ -16,6 +17,8 @@ import (
 	"github.com/gajendrarahul/porthook/internal/output"
 	"github.com/gajendrarahul/porthook/internal/view"
 	"github.com/gajendrarahul/porthook/internal/webhook"
+	"github.com/gajendrarahul/porthook/internal/webhook/forward"
+	"github.com/gajendrarahul/porthook/internal/webhook/replay"
 	"github.com/gajendrarahul/porthook/internal/webhook/server"
 	"github.com/gajendrarahul/porthook/internal/webhook/store"
 )
@@ -31,6 +34,7 @@ type listenFlags struct {
 	status      int
 	maxBody     string
 	allowRemote bool
+	forward     forwardFlags
 }
 
 func (a *app) listenCommand() *cobra.Command {
@@ -40,7 +44,8 @@ func (a *app) listenCommand() *cobra.Command {
 		Short: "Capture incoming webhooks",
 		Long: "Capture every request sent to a local address until you press Ctrl+C.\n\n" +
 			"To receive webhooks from the internet, point a tunnel such as cloudflared, ngrok or the\n" +
-			"Stripe CLI at the address shown.",
+			"Stripe CLI at the address shown.\n\n" +
+			"With --forward-to, each request is also sent to your application once it has been saved.",
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return a.runListen(cmd, f) },
 	}
@@ -49,6 +54,9 @@ func (a *app) listenCommand() *cobra.Command {
 	cmd.Flags().IntVar(&f.status, "status", 0, "HTTP status to answer with (default: webhook.response_status setting)")
 	cmd.Flags().StringVar(&f.maxBody, "max-body", "", "largest body to accept, such as 5MiB (default: webhook.max_body_size setting)")
 	cmd.Flags().BoolVar(&f.allowRemote, "allow-remote", false, "allow an address that other machines can reach")
+	cmd.Flags().StringVar(&f.forward.to, "forward-to", "", "also send each request to this URL")
+	cmd.Flags().StringArrayVar(&f.forward.allowHosts, "allow-host", nil, "approve this host for --forward-to (repeatable)")
+	cmd.Flags().BoolVar(&f.forward.sendCredentials, "send-credentials", false, "forward credential headers to other machines too")
 	return cmd
 }
 
@@ -81,6 +89,10 @@ func (a *app) runListen(cmd *cobra.Command, f listenFlags) error {
 		}
 	}
 
+	if err := f.forward.check(changed); err != nil {
+		return usageError{err}
+	}
+
 	ctx := cmd.Context()
 	addr, err := listenAddr(ctx, host, f.allowRemote)
 	if err != nil {
@@ -98,6 +110,15 @@ func (a *app) runListen(cmd *cobra.Command, f listenFlags) error {
 		return fmt.Errorf("listen: %w", err)
 	}
 	defer l.Close() // the server also closes it; closing twice is harmless
+
+	var target replay.Destination
+	service := a.replayService(cfg)
+	if f.forward.to != "" {
+		service.AllowedHosts = slices.Concat(service.AllowedHosts, f.forward.allowHosts)
+		if target, err = a.approveForwarding(ctx, &service, l.Addr(), f.forward); err != nil {
+			return err
+		}
+	}
 
 	s, err := store.Create(ctx, path, store.Retention{
 		MaxAge: w.MaxAge.Value, MaxRequests: w.MaxRequests.Value, MaxTotalSize: w.MaxTotalSize.Value,
@@ -120,6 +141,17 @@ func (a *app) runListen(cmd *cobra.Command, f listenFlags) error {
 	}
 
 	r := &reporter{app: a, redact: webhook.NewRedactor(w.RedactHeaders.Value)}
+	stopForwarding := func() {}
+	if f.forward.to != "" {
+		if err := a.announceForwarding(target); err != nil {
+			return err
+		}
+		r.forwarder = forward.New(forward.Options{
+			Store: s, Replay: service, To: f.forward.to, SendCredentials: f.forward.sendCredentials, Grace: forwardGrace, OnResult: r.forwarded,
+		}, forward.MaxWaiting)
+		stopForwarding = inBackground(ctx, r.forwarder.Run)
+	}
+	defer stopForwarding() // before the database is closed
 	err = server.Serve(ctx, l, server.Handler(server.Options{
 		Recorder: s, Log: log, Status: status, MaxBody: maxBody, MaxConcurrent: w.MaxConcurrent.Value,
 		DropHeaders: w.DropHeaders.Value, OnCapture: r.report,
@@ -127,7 +159,8 @@ func (a *app) runListen(cmd *cobra.Command, f listenFlags) error {
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(a.env.Stderr, "\nStopped. Captured %s.\n", requests(r.count))
+	stopForwarding()
+	_, err = fmt.Fprintf(a.env.Stderr, "\nStopped. Captured %s.%s\n", requests(r.count), r.forwardSummary())
 	return errors.Join(err, r.err)
 }
 
@@ -163,12 +196,28 @@ type reporter struct {
 	mu    sync.Mutex
 	count int64
 	err   error // first failure to print; captures continue
+
+	forwarder                   *forward.Forwarder // nil if forwarding is off
+	accepted, refused, notSent  int64
+	saidWithheld, saidNotStored bool
+	saidSecretInURL             bool
 }
 
 func (r *reporter) report(s webhook.Summary) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.count++
+	r.print(s)
+	if r.forwarder == nil {
+		return
+	}
+	// Queued after printing, so that the result always comes below the capture.
+	if err := r.forwarder.Add(s.ID); err != nil {
+		r.skipped(forward.Result{RequestID: s.ID, Skipped: forward.QueueFull, Err: err})
+	}
+}
+
+func (r *reporter) print(s webhook.Summary) {
 	if r.err != nil {
 		return
 	}

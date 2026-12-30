@@ -16,11 +16,11 @@ Global flags: `--config <file>`, `--json`, `--no-color` (added with the first co
 | `porthook ports scan` | `--port <n>` (repeatable), `--all`, `--protocol tcp\|udp\|all`, `--no-docker` |
 | `porthook ports inspect <port>` | Every owner of the port, in detail |
 | `porthook ports stop <port>` | `--pid <n>`, `--container <id\|name>`, `--protocol`, `--timeout 10s`, `--force`, `--yes` |
-| `porthook webhook listen` | `--host`, `--port`, `--status`, `--max-body`, `--allow-remote` |
+| `porthook webhook listen` | `--host`, `--port`, `--status`, `--max-body`, `--allow-remote`, `--forward-to <url>`, `--allow-host <host>`, `--send-credentials` |
 | `porthook webhook list` | `--method`, `--path`, `--since`, `--search`, `--limit 50` |
 | `porthook webhook inspect <id>` | `--raw` (exact body only), `--show-secrets` |
 | `porthook webhook replay <id>` | `--to <url>`, `--header 'K: V'`, `--remove-header K`, `--resign <profile>`, `--allow-host <host>`, `--send-credentials`, `--timeout 30s` |
-| `porthook webhook history <id>` | Replay attempts for a capture |
+| `porthook webhook history <id>` | Replays and forwards of a capture |
 | `porthook webhook export <id>` | `--format curl\|json`, `--to`, `--include-secrets`, `--output <file>` |
 | `porthook webhook delete <id>...` | `--yes` |
 | `porthook webhook purge` | `--older-than <duration>` or `--all`, plus `--yes` |

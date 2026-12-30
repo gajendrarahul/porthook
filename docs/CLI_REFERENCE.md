@@ -119,10 +119,24 @@ Captures every request sent to a local address until you press Ctrl+C. Point a t
 | `--status <n>` | HTTP status to answer with, 200-599 |
 | `--max-body <size>` | Largest body to accept, such as `5MiB` |
 | `--allow-remote` | Allow an address that other machines can reach |
+| `--forward-to <url>` | Also send each request to this URL, once it is saved |
+| `--allow-host <host>` | With `--forward-to`: approve a host that is not your own machine. Repeatable |
+| `--send-credentials` | With `--forward-to`: send credential headers to other machines too |
 
 A request is answered only after it is safely on disk. Senders get 413 if the body is too large, and 503 with `Retry-After` if saving fails or too many requests arrive at once. Rejected requests are not stored.
 
 Each capture is printed as one line. With `--json`, each line is an object whose `kind` is `webhook.captured`, with the same fields as an entry of `webhook list`.
+
+**Forwarding.** `--forward-to` follows the same rules as [`webhook replay`](#porthook-webhook-replay-id) for the URL, approval, headers and redirects, and uses the `replay.allowed_hosts` and `replay.timeout` settings. `replay.default_destination` does not turn it on.
+
+- The sender gets the listener's own answer, never the one from your app. A slow or stopped app does not affect capturing.
+- Requests are sent one at a time, and each one is tried once. Send a failed one again with `webhook replay`. Every attempt is in `webhook history`.
+- A URL without a path forwards every path, with a warning.
+- Requests with an `Origin` or `Sec-Fetch-Site` header come from web pages. They are captured but not forwarded.
+- Up to 1,000 requests can wait. After Ctrl+C the current one has 10 seconds to finish. The others are not sent, now or later, but stay captured.
+- Failed forwards do not change the exit code of `listen`.
+
+With `--json`, forwarding adds two kinds of line. `webhook.forwarded` has the same `data` as `webhook.replay`. `webhook.forward_skipped` has `request_id`, `message` and `reason`: `from_browser`, `queue_full`, `not_stored` (deleted before its turn, or unreadable) or `destination` (the lookup failed, or the address is now blocked or not approved).
 
 ### `porthook webhook list`
 
@@ -176,7 +190,7 @@ With `--json`, `kind` is `webhook.replay`. `data` has `id`, `request_id`, `start
 
 ### `porthook webhook history <id>`
 
-Shows the last 100 replays of a request. They are deleted with it. With `--json`, `kind` is `webhook.history`, and each of `data.attempts` has the fields above. `status` is `null` if there was no response.
+Shows the last 100 times a request was replayed or forwarded. They are deleted with it. With `--json`, `kind` is `webhook.history`, and each of `data.attempts` has the fields above. `status` is `null` if there was no response.
 
 ### `porthook webhook export <id>`
 
@@ -228,6 +242,6 @@ With `--log-level debug`, stderr also contains log lines, so do not parse it as 
 | 2 | Invalid usage or configuration | `invalid_usage` |
 | 3 | Nothing is on that port, the chosen process or container is not, or no request has that ID | `not_found` |
 | 4 | Not permitted, or the owner is hidden | `permission_denied`, `owner_unknown` |
-| 5 | Not confirmed, or refused for safety | `cancelled`, `confirmation_required`, `ambiguous_target`, `protected`, `target_changed`, `ambiguous_id`, `remote_not_allowed`, `unsafe_output`, `force_required`, `destination_not_approved`, `destination_blocked` |
+| 5 | Not confirmed, or refused for safety | `cancelled`, `confirmation_required`, `ambiguous_target`, `protected`, `target_changed`, `ambiguous_id`, `remote_not_allowed`, `unsafe_output`, `force_required`, `destination_not_approved`, `destination_blocked`, `forward_loop` |
 | 6 | The process did not exit in time and is still running, or a replay was not answered in time | `still_running`, `timed_out` |
 | 7 | A replay was answered with a status other than 2xx. The result is still printed | `not_accepted` |

@@ -97,6 +97,10 @@ Accepted when:
 - Release archives have checksums and signatures, and a clean-machine install is verified.
 - Documentation matches the shipped behaviour. Then tag `v1.0.0`.
 
+## Version 1.1: Live forwarding
+
+Status: implemented, not released. See the [design](designs/live-forwarding.md).
+
 ## Later
 
-Live webhook forwarding, body editing, the Docker module, the Doctor module, then possible hosted services. Live forwarding has an [approved design](designs/live-forwarding.md); the others are not designed in detail yet.
+Body editing, the Docker module, the Doctor module, then possible hosted services. None are designed in detail yet.

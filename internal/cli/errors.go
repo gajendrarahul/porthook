@@ -60,6 +60,8 @@ func classify(err error) (exit int, code string) {
 		return exitRefused, "ambiguous_id"
 	case errors.Is(err, errRemoteBind):
 		return exitRefused, "remote_not_allowed"
+	case errors.Is(err, errForwardLoop):
+		return exitRefused, "forward_loop"
 	case errors.Is(err, errUnsafeOutput):
 		return exitRefused, "unsafe_output"
 	case errors.Is(err, replay.ErrDestination):
