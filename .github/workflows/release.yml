@@ -5,7 +5,6 @@ name: Release
 
 on:
   push:
-    branches: ["milestone-*"]
     tags: ["v*"]
   pull_request:
 
@@ -56,7 +55,7 @@ jobs:
         include:
           - { os: ubuntu-latest, archive: linux_amd64.tar.gz }
           - { os: ubuntu-24.04-arm, archive: linux_arm64.tar.gz }
-          - { os: macos-latest, archive: darwin_arm64.tar.gz }
+          - { os: macos-15, archive: darwin_arm64.tar.gz }
           - { os: macos-15-intel, archive: darwin_amd64.tar.gz }
           - { os: windows-latest, archive: windows_amd64.zip }
     defaults:

@@ -4,16 +4,16 @@ Local-first Go CLI/TUI that finds and stops whatever holds a port, and captures,
 
 Read first: [roadmap](docs/ROADMAP.md) for the current milestone, [architecture](docs/ARCHITECTURE.md), [technical design](docs/TDD.md), [security](docs/SECURITY.md) and the [development guide](docs/DEVELOPMENT.md).
 
-## Current state (2026-12-29)
+## Current state (2026-12-30)
 
 - Milestones 1-5 are merged. Milestone 6 (release preparation) is on branch `milestone-6`, in pull request 6.
-- All tests pass on Linux, macOS and Windows. The Release workflow's `install (macos-latest)` job has been cancelled several times because GitHub had no Apple silicon machine free. It passed on `8c0fefd`.
+- All tests pass on Linux, macOS and Windows. Jobs on `macos-latest` were cancelled several times, in both workflows, because GitHub had no Apple silicon machine free. Branch `ci-once` tries `macos-15` instead, and checks each change once instead of twice; it has not run on GitHub yet.
 - Signing and the draft release run only for a `v*` tag, so they have never been run. The Windows Arm archive is built but has never been run.
 
 Next:
 
 1. After the merge, check that `main` passes.
-2. On a new branch, make `ci.yml` and `release.yml` check each change once instead of twice (push and pull request), and try `macos-15` instead of `macos-latest`.
+2. Open a pull request for `ci-once`, and check that its `macos-15` jobs get a machine.
 3. The maintainer turns on private vulnerability reporting on GitHub; `SECURITY.md` depends on it.
 4. Tag `v1.0.0`, only after the maintainer explicitly approves it.
 
