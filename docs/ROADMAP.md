@@ -99,7 +99,7 @@ Accepted when:
 
 ## Version 1.1: Live forwarding
 
-Status: implemented, not released. See the [design](designs/live-forwarding.md).
+Status: complete. Released on 2026-12-30. See the [design](designs/live-forwarding.md).
 
 ## Later
 
