@@ -6,14 +6,11 @@ Read first: [roadmap](docs/ROADMAP.md) for the current milestone, [architecture]
 
 ## Current state (2026-12-30)
 
-- Milestones 1-6 are merged, and CI passes on `main`. Version 1.0.0 is not tagged yet.
+- Milestones 1-6 are complete. Version 1.0.0 was released on 2026-12-30, with signed archives.
 - All tests pass on Linux, macOS and Windows. Jobs on `macos-latest` were cancelled several times, in both workflows, because GitHub had no Apple silicon machine free. The workflows now use `macos-15` and check each change once instead of twice. `macos-15` jobs can still be cancelled for the same reason; re-run them.
-- Signing and the draft release run only for a `v*` tag, so they have never been run. The Windows Arm archive is built but has never been run.
+- The Windows Arm archive is built but has never been run.
 
-Next:
-
-1. The maintainer turns on private vulnerability reporting on GitHub; `SECURITY.md` depends on it.
-2. Tag `v1.0.0`, only after the maintainer explicitly approves it.
+Next: nothing is planned. The maintainer chooses from "Later" in the [roadmap](docs/ROADMAP.md).
 
 Update this section when it changes.
 
