@@ -137,15 +137,54 @@ func originForm(target string) string {
 	return "/"
 }
 
+// Destination describes where requests would go.
+type Destination struct {
+	URL           string // for display, with secrets hidden
+	Hostname      string
+	Addresses     []netip.AddrPort
+	NeedsApproval bool
+	Local         bool // on this machine
+	// AnyPath means that the captured path decides where a request goes.
+	AnyPath bool
+}
+
+// Check checks a destination without a request, and sends nothing. The answer
+// may change later, so Prepare checks again for each request.
+func (s Service) Check(ctx context.Context, to string) (Destination, error) {
+	u, dest, approved, err := s.check(ctx, to)
+	if err != nil {
+		return Destination{}, err
+	}
+	d := Destination{
+		URL: dest.scheme + "://" + dest.host, Hostname: u.Hostname(), NeedsApproval: !approved, Local: dest.local,
+		AnyPath: strings.TrimSuffix(u.EscapedPath(), "/") == "" && u.RawQuery == "" && !u.ForceQuery,
+	}
+	if !d.AnyPath {
+		d.URL += s.Redactor.Target(Target(u, "/"))
+	}
+	for _, a := range dest.addrs {
+		d.Addresses = append(d.Addresses, netip.AddrPortFrom(a, dest.port))
+	}
+	return d, nil
+}
+
+// check looks a destination up and applies the rules for it.
+func (s Service) check(ctx context.Context, to string) (u *url.URL, d destination, approved bool, err error) {
+	if u, err = ParseURL(to); err != nil {
+		return nil, d, false, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.Timeout)
+	defer cancel()
+	if d, err = resolve(ctx, s.Resolver, u); err != nil {
+		return nil, d, false, err
+	}
+	approved = d.local || slices.ContainsFunc(s.AllowedHosts, func(h string) bool { return sameHost(h, u.Hostname()) })
+	return u, d, approved, nil
+}
+
 // Prepare checks the destination and builds the request.
 func (s Service) Prepare(ctx context.Context, r webhook.Request, o Options) (Plan, error) {
-	u, err := ParseURL(o.To)
-	if err != nil {
-		return Plan{}, err
-	}
-	lctx, cancel := context.WithTimeout(ctx, s.Timeout)
-	defer cancel()
-	dest, err := resolve(lctx, s.Resolver, u)
+	u, dest, approved, err := s.check(ctx, o.To)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -156,7 +195,7 @@ func (s Service) Prepare(ctx context.Context, r webhook.Request, o Options) (Pla
 	p.URL = dest.scheme + "://" + dest.host + s.Redactor.Target(p.target)
 	p.SecretInURL = !dest.local && s.Redactor.Target(p.target) != p.target
 	p.NotStored = r.DroppedHeaders
-	p.NeedsApproval = !dest.local && !slices.ContainsFunc(s.AllowedHosts, func(h string) bool { return sameHost(h, u.Hostname()) })
+	p.NeedsApproval = !approved
 
 	if !dest.local && !o.SendCredentials {
 		for name := range p.header {

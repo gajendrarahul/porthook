@@ -10,7 +10,7 @@ Read first: [roadmap](docs/ROADMAP.md) for the current milestone, [architecture]
 - All tests pass on Linux, macOS and Windows. Jobs on `macos-latest` were cancelled several times, in both workflows, because GitHub had no Apple silicon machine free. The workflows now use `macos-15` and check each change once instead of twice. `macos-15` jobs can still be cancelled for the same reason; re-run them.
 - The Windows Arm archive is built but has never been run.
 
-Next: implement [live forwarding](docs/designs/live-forwarding.md), whose design is approved, on its own branch.
+Next: review [live forwarding](docs/designs/live-forwarding.md) on branch `live-forwarding`. Then release 1.1.0, only after the maintainer explicitly approves it.
 
 Update this section when it changes.
 
@@ -42,7 +42,7 @@ GOOS=windows go vet ./...                 # also checks the tests; repeat with d
 - `cmd/porthook`: entry point. `internal/cli` and `internal/tui`: interfaces, which share text through `internal/view`.
 - `internal/ports`: port service. `internal/ports/osproc`: one implementation per system.
 - `internal/docker`: read and stop containers over the local socket or named pipe.
-- `internal/webhook`: domain types, with `server` (capture), `store` (SQLite), `replay`, `export` and `signature`.
+- `internal/webhook`: domain types, with `server` (capture), `store` (SQLite), `replay`, `forward` (sends captures as they arrive), `export` and `signature`.
 - Services never import `cli`, `tui` or `output`. `cli.Env` injects dependencies.
 
 ## Easy to get wrong

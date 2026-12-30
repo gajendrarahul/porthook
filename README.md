@@ -64,6 +64,7 @@ Processes of other users are hidden unless you run Porthook with `sudo`.
 
 ```bash
 porthook webhook listen                       # capture on 127.0.0.1:4780
+porthook webhook listen --forward-to http://localhost:8000/api/webhooks/stripe   # and send each one to your app
 porthook webhook list --search invoice.paid
 porthook webhook inspect <id>                 # an ID can be shortened
 porthook webhook replay <id> --to http://localhost:8000/api/webhooks/stripe
@@ -75,7 +76,9 @@ porthook webhook purge --older-than 7d
 
 Captured requests, including credentials in their headers, are stored unencrypted in a database that only your user can read. They are deleted after 7 days by default. See [security](docs/SECURITY.md#sensitive-data).
 
-Signing secrets are read from environment variables that you name in the [configuration](docs/CONFIGURATION.md). Replays to another machine need your approval.
+Signing secrets are read from environment variables that you name in the [configuration](docs/CONFIGURATION.md). Sending to another machine needs your approval.
+
+With `--forward-to`, anyone who can reach the listener can send requests to your app, so the app must still verify signatures. The sender always gets Porthook's own answer, and failed forwards are not retried; use `webhook replay`.
 
 To receive webhooks from the internet, point Cloudflare Tunnel, ngrok, or the Stripe CLI at the local listener. Porthook does not provide a tunnel.
 

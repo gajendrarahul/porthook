@@ -21,12 +21,13 @@ Porthook runs with the user's own rights. It cannot protect against another prog
 | T7 | A destination redirects to an unsafe host | Never follow redirects |
 | T8 | Credentials are replayed to an outside host | Strip credential headers off-machine unless `--send-credentials` |
 | T9 | A tunnelled listener is flooded or sent huge bodies | Body, header, time, concurrency and storage limits |
-| T10 | A web page posts to the localhost listener | Captures are inert data; the listener serves no stored data and sends no CORS headers |
+| T10 | A web page posts to the localhost listener | The listener serves no stored data and sends no CORS headers. Captures are inert, and with `--forward-to`, requests with an `Origin` or `Sec-Fetch-Site` header are not forwarded |
 | T11 | Another local user reads captures | 0700 directory and 0600 database, created with those modes |
 | T12 | Secrets leak through logs, output or shared exports | Redact by default; never log bodies or header values |
 | T13 | An exported command runs injected shell code | Strict quoting, tested by executing the output |
 | T14 | A cloned repository changes the replay destination | Config is read only from the user's config directory or `--config` |
 | T15 | A compromised dependency or release | Few dependencies, `govulncheck`, pinned Actions, checksums and signed releases |
+| T16 | Someone who can reach the listener reaches the app behind `--forward-to`, which sees a request from its own machine | Off unless chosen for each run. A URL with a path limits it to that path; one without a path prints a warning |
 
 ## Process and container control
 
@@ -41,8 +42,11 @@ Porthook runs with the user's own rights. It cannot protect against another prog
 - Binds to `127.0.0.1`. Any other bind address needs `--allow-remote` and prints a warning.
 - Has no read, list or admin endpoint.
 - A localhost listener becomes public when a tunnel points at it, so limits always apply.
+- With `--forward-to`, the sender still gets only the listener's own answer. One request is forwarded at a time, and up to 1,000 wait. A destination that is the listener itself is refused.
 
 ## Replay destinations
+
+These rules apply to `replay` and to every request sent by `listen --forward-to`.
 
 Classification uses the resolved address, after unwrapping IPv4-mapped IPv6. Every resolved address must pass.
 
@@ -74,14 +78,15 @@ The database is not encrypted. Disk encryption is the right protection for a los
 | T2 | `TestChoose`, `TestHostAndContainerClaimSamePort`, `TestAmbiguityNamesEveryOwner` | - |
 | T3 | `TestStopAsksFirst`, `TestStopRefusals`, `TestStopNeverEscalates`, `TestCriticalProcessIsProtected` | - |
 | T4 | `FuzzClean`, `TestPortsNeutraliseTerminalEscapes`, `TestWebhookInspect`, `TestDetailHidesSecretsAndEscapes` | `--raw` output sent to a file or program is exact |
-| T5 | `TestDestinationPolicy`, `TestApprovedReplay` | A host that the user approved |
+| T5 | `TestDestinationPolicy`, `TestApprovedReplay`, `TestDestinationIsCheckedForEachRequest`, `TestForwardRefusals` | A host that the user approved |
 | T6 | `TestDNSChangeAfterCheck`, `TestProxyIsIgnored` | - |
-| T7 | `TestRedirectIsNotFollowed` | - |
-| T8 | `TestCredentialsStayLocal`, `TestApprovedReplay`, `TestSecretInURLIsNoticed` | Secrets in a body or URL are sent to an approved host |
-| T9 | `TestBodyLimit`, `TestConcurrencyLimit`, `TestIncompleteBodyIsNotSaved`, `TestRetention` | Time limits are fixed in `server.go` and not tested, because a test would take as long as they do. A flood can push older captures out of the history |
-| T10 | `TestWebPageLearnsNothing`, `TestListenRefusesRemoteAddresses` | A web page can still add captures while the listener runs |
+| T7 | `TestRedirectIsNotFollowed`, `TestForwardDoesNotFollowRedirects` | - |
+| T8 | `TestCredentialsStayLocal`, `TestApprovedReplay`, `TestSecretInURLIsNoticed`, `TestForwardKeepsCredentialsLocal` | Secrets in a body or URL are sent to an approved host |
+| T9 | `TestBodyLimit`, `TestConcurrencyLimit`, `TestIncompleteBodyIsNotSaved`, `TestRetention`, `TestQueueIsBounded` | Time limits are fixed in `server.go` and not tested, because a test would take as long as they do. A flood can push older captures out of the history |
+| T10 | `TestWebPageLearnsNothing`, `TestListenRefusesRemoteAddresses`, `TestBrowserRequestsAreNotForwarded` | A web page can still add captures while the listener runs. With DNS rebinding, it can send a `GET` without either header, which is forwarded |
 | T11 | `TestPrivateFiles` | On Windows, access follows the user profile's own rules |
 | T12 | `TestLogsHoldNoSecrets`, `TestExportHidesSecrets`, `TestRedactHeader`, `TestRedactTarget`, `TestMaskArgs` | Bodies are never redacted. Secrets with unusual names need `redact_headers` |
 | T13 | `TestCurlReproducesRequest`, `FuzzQuote` | The command is for POSIX shells, not PowerShell or cmd |
 | T14 | `TestWorkingDirectoryIsIgnored` | - |
 | T15 | CI: `govulncheck`, `go mod tidy -diff`, archives tried on clean machines | The programs are not signed with an Apple or Microsoft certificate |
+| T16 | `TestListenForwards`, `TestForwardToListenerIsRefused` | The app must verify signatures itself. A longer loop, such as an approved tunnel address that leads back to the listener, is not detected |

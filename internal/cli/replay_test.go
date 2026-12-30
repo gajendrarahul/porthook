@@ -157,9 +157,10 @@ func TestReplayNeedsApproval(t *testing.T) {
 	}
 }
 
-// Sends to this machine's own network address, which counts as another machine.
-func TestApprovedReplay(t *testing.T) {
-	var own string
+// listenOnNetwork listens on this machine's own network address, which counts
+// as another machine.
+func listenOnNetwork(t *testing.T) (l net.Listener, own string) {
+	t.Helper()
 	addrs, _ := net.InterfaceAddrs()
 	for _, a := range addrs {
 		if p, err := netip.ParsePrefix(a.String()); err == nil && p.Addr().Is4() && !p.Addr().IsLoopback() && !p.Addr().IsLinkLocalUnicast() {
@@ -171,6 +172,12 @@ func TestApprovedReplay(t *testing.T) {
 	if own == "" || err != nil {
 		t.Skip("this machine has no usable network address")
 	}
+	t.Cleanup(func() { _ = l.Close() })
+	return l, own
+}
+
+func TestApprovedReplay(t *testing.T) {
+	l, own := listenOnNetwork(t)
 	var header http.Header
 	srv := &http.Server{Handler: http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { header = r.Header })}
 	go func() { _ = srv.Serve(l) }()

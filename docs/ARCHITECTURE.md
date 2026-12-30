@@ -17,7 +17,7 @@ Porthook is a modular monolith: one binary, no daemon. Presentation layers call 
    |                        |
  ports                   webhook        business logic
    |  \                  /  |   \
- osproc  docker     server store  replay, signature, export
+ osproc  docker     server store  replay, forward, signature, export
    |       |                |
   OS    Engine API        SQLite
 ```
@@ -42,6 +42,7 @@ Each is created only in the milestone that needs it.
 | `internal/webhook/server` | HTTP capture | 4 |
 | `internal/webhook/store` | SQLite persistence, retention and migrations | 4 |
 | `internal/webhook/replay` | Destination policy and sending | 5 |
+| `internal/webhook/forward` | Queue and worker that send captures as they arrive | 1.1 |
 | `internal/webhook/signature` | Verify and sign | 5 |
 | `internal/webhook/export` | cURL commands | 5 |
 
@@ -69,6 +70,8 @@ Each is created only in the milestone that needs it.
 
 **Replay:** load the immutable capture -> build a new request -> check the destination -> connect to the checked address -> record the attempt.
 
+**Forward:** capture as above -> queue the ID -> one worker loads the capture -> replay it as above -> print the result.
+
 ## Process lifecycle
 
 `main` creates a context cancelled by SIGINT or SIGTERM. The listener stops accepting, drains for up to 10 seconds, then closes the database. A second signal exits immediately.
@@ -86,3 +89,4 @@ A new module adds a service package, a Cobra command and optionally a TUI view. 
 - [0005 Replay destination policy](decisions/0005-replay-destination-policy.md)
 - [0006 Captured secrets](decisions/0006-captured-secrets.md)
 - [0007 Configuration format and sources](decisions/0007-configuration.md)
+- [0008 Live forwarding](decisions/0008-live-forwarding.md)

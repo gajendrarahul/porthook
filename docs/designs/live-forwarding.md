@@ -1,6 +1,6 @@
 # Live webhook forwarding
 
-Status: approved on 2026-12-30, including D1-D3. Not implemented yet. Target version: 1.1.0.
+Status: approved on 2026-12-30 and implemented. To be released as 1.1.0. The code is authoritative.
 
 ## Summary
 
@@ -126,7 +126,7 @@ With `--json`, each line is one object, as today. Two kinds are added, only when
 | `not_stored` | The capture was deleted before its turn |
 | `destination` | The address lookup failed, or the destination is now blocked or not approved |
 
-Warnings that would repeat for every request, such as withheld credentials, are printed once per run. `listen` still exits with 0 after Ctrl+C, even if some forwards failed, because its main job is capturing.
+Warnings that would repeat for every request, such as withheld credentials, are printed once per run. With `--json` they are in the `warnings` of each line, as for `replay`. `listen` still exits with 0 after Ctrl+C, even if some forwards failed, because its main job is capturing.
 
 ## Implementation
 
@@ -138,15 +138,18 @@ type Store interface {
     RecordAttempt(ctx context.Context, a webhook.Attempt) error
 }
 
-// Add queues a capture without blocking. It reports false if the queue is full.
-func (f *Forwarder) Add(s webhook.Summary) bool
+// Add queues a capture without blocking, or returns ErrQueueFull.
+func (f *Forwarder) Add(id string) error
 
-// Run sends queued requests until ctx is cancelled, and returns how many were left.
-func (f *Forwarder) Run(ctx context.Context) int
+// Run sends queued requests until ctx is cancelled.
+func (f *Forwarder) Run(ctx context.Context)
+
+// Waiting returns how many requests were left.
+func (f *Forwarder) Waiting() int
 ```
 
 - `replay` gains a method that checks a destination without a request, for the check at start. `Prepare` uses the same code.
-- `cli` calls `Add` from `OnCapture` **before** printing. `OnCapture` runs inside the request handler and printing can block, so a paused terminal would otherwise also hold up forwarding.
+- `cli` calls `Add` from `OnCapture` right after printing the capture, so its result always comes below it. A paused terminal therefore also pauses forwarding.
 - Printing captures and results shares the existing lock, so lines do not mix.
 - The worker uses the listener's open database. Each forward adds two short operations to the single connection.
 - **No database change.** A forward is stored as an ordinary attempt, so `webhook history` shows it. The history does not say whether an attempt was automatic. Recording that needs a schema change, and 1.0 refuses a database from a newer version, so going back to 1.0 would stop working. That is too high a price for a label.

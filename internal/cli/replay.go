@@ -287,7 +287,7 @@ type historyResult struct {
 func (a *app) webhookHistoryCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "history <id>",
-		Short: "Show the replays of a captured request",
+		Short: "Show where a captured request was sent",
 		Args:  oneID,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if _, _, err := a.load(cmd); err != nil {
@@ -317,7 +317,7 @@ func (a *app) webhookHistoryCommand() *cobra.Command {
 				return output.JSON(a.env.Stdout, "webhook.history", res)
 			}
 			if len(attempts) == 0 {
-				_, err := fmt.Fprintf(a.env.Stdout, "Request %s has not been replayed.\n", id)
+				_, err := fmt.Fprintf(a.env.Stdout, "Request %s has not been replayed or forwarded.\n", id)
 				return err
 			}
 			var b strings.Builder
