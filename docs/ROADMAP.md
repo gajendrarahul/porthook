@@ -99,4 +99,4 @@ Accepted when:
 
 ## Later
 
-Live webhook forwarding, body editing, the Docker module, the Doctor module, then possible hosted services. None are designed in detail yet.
+Live webhook forwarding, body editing, the Docker module, the Doctor module, then possible hosted services. Live forwarding has an [approved design](designs/live-forwarding.md); the others are not designed in detail yet.
