@@ -1,6 +1,6 @@
 # Live webhook forwarding
 
-Status: approved on 2026-12-30 and implemented. To be released as 1.1.0. The code is authoritative.
+Status: approved and released in 1.1.0 on 2026-12-30. The code is authoritative.
 
 ## Summary
 
